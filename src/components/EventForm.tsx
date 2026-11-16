@@ -1,7 +1,7 @@
 import type { Event } from "@prisma/client";
 import { SubmitButton } from "./client";
 import { Field } from "./ui";
-import { EVENT_TYPES, toIstInput } from "@/lib/format";
+import { EVENT_TYPES, fmtDate, toIstInput } from "@/lib/format";
 
 const HUES: [number, string][] = [[18, "Sunrise"], [175, "Sea"], [140, "Forest"], [270, "Violet"], [340, "Rose"], [45, "Gold"], [215, "Ocean"]];
 
@@ -28,6 +28,14 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
         <input id="registrationUrl" name="registrationUrl" type="text" inputMode="url" className="input" maxLength={500} placeholder="https://forms.gle/..." defaultValue={e?.registrationUrl ?? ""} />
       </Field>
       <Field label="Description" htmlFor="description"><textarea id="description" name="description" className="input" rows={6} required minLength={10} maxLength={5000} defaultValue={e?.description} placeholder="What to expect, pace, what to bring…" /></Field>
+      {e?.notifiedAt ? (
+        <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">Members were notified about this event on {fmtDate(e.notifiedAt)}. Announcements are sent once per event.</p>
+      ) : (
+        <label className="flex items-start gap-2.5 rounded-xl border border-line bg-surface-2/60 p-4 text-sm">
+          <input type="checkbox" name="notify" defaultChecked={!e} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+          <span><b>Notify all members</b><br /><span className="text-muted">Emails every member who hasn&rsquo;t unsubscribed, and shows a &ldquo;new event&rdquo; popup the next time they visit. Sent once, and only when the event is Published and in the future.</span></span>
+        </label>
+      )}
       <SubmitButton>{submit}</SubmitButton>
     </form>
   );

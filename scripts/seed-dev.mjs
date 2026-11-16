@@ -57,6 +57,7 @@ const SIZES = ["S", "M", "L", "XL"];
 const detail = (i) => ({ dateOfBirth: new Date(Date.UTC(1975 + Math.floor(between(0, 30)), Math.floor(between(0, 12)), 1 + Math.floor(between(0, 27)))), tshirtSize: SIZES[i % SIZES.length], address: `${10 + i}, Sample Street, Demo Layout (sample address)`, city: "Sample City", state: STATES_SAMPLE[i % STATES_SAMPLE.length], pincode: String(560001 + i * 7) });
 await db.user.updateMany({ where: { id: { in: [admin.id, coach.id, demo.id] } }, data: detail(1) });
 const members = [admin, coach, demo];
+// (eventsSeenAt defaults to now, so seeded events do not trigger popups)
 for (let i = 0; i < 26; i++) {
   const name = `${first[i % first.length]} ${pick(last)}`;
   const plan = rnd() < 0.5 ? "FREE" : rnd() < 0.75 ? "MEMBER" : "ELITE";

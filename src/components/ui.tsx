@@ -75,6 +75,8 @@ const MESSAGES: Record<string, string> = {
   created: "Created.",
   deleted: "Deleted.",
   updated: "Updated.",
+  notified: "Saved. All members are being notified by email and will see a popup.",
+  unsubscribed: "Done. You won't get event emails any more. You can switch them back on in Profile.",
   sent: "Message sent. We'll get back to you soon.",
   password_changed: "Password changed.",
   going: "You're in! See you there.",

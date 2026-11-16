@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <li><b>Strava{env.requireStrava ? " (required for members)" : " (optional)"}:</b> {env.requireStrava ? "members connect Strava, and we receive their activities with their permission (read-only access). " : "if you connect Strava, we receive your activities with your permission. "}Access tokens are stored encrypted. You can revoke access at any time in your Strava settings, and we then delete the Strava activities we imported.</li>
       </ul>
       <h2>How we use it</h2>
-      <p>Date of birth is used to confirm the minimum age to join and to place runners in age categories. Contact number, address and T-shirt size are used to organise events, send club and race kits, and reach you about events or safety. To run the club: show you your progress, organise events, coach you, and display the leaderboard. We do not sell your data and we do not show ads.</p>
+      <p>Date of birth is used to confirm the minimum age to join and to place runners in age categories. Contact number, address and T-shirt size are used to organise events, send club and race kits, and reach you about events or safety. We email members when a new event is added; you can switch these emails off in Profile or with the unsubscribe link in each email. To run the club: show you your progress, organise events, coach you, and display the leaderboard. We do not sell your data and we do not show ads.</p>
       <h2>Who can see it</h2>
       <ul>
         <li><b>You</b> can see all of your own data.</li>

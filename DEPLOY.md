@@ -101,6 +101,12 @@ Change the code, then `git push`. Railway rebuilds, the new version applies pend
 3. Add `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and a random `STRAVA_WEBHOOK_VERIFY_TOKEN` in Railway.
 4. Register the webhook once: `node --env-file=.env scripts/strava-webhook.mjs create` (with those values and `APP_URL=https://runwithme.club` in your local `.env`).
 
+## New-event announcements (email + popup)
+
+When an admin creates a published, upcoming event, the **Notify all members** box (ticked by default) emails every active member who hasn't unsubscribed, except the person who created it, and shows each of them a one-time "New event" popup the next time they visit. Each event is announced only once; a draft is announced when it is first published with the box ticked. Members can opt out in Profile or with the unsubscribe link in every email.
+
+**Mind your Resend limits.** The free Resend plan allows about 100 emails per day and 3,000 per month. One announcement sends one email per member, so a club with more than 100 members will hit the daily cap on a single announcement (the rest are dropped and the server log says how many failed). Upgrade the Resend plan before your membership grows past that, or announce fewer events by unticking the box for minor ones.
+
 ## Strava is mandatory for members (on by default)
 
 Once `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` are set, **every member must connect Strava**. Signup ends by sending the new member straight to Strava; until they connect, member pages and event registration redirect to a "Connect with Strava" page. Profile and the public pages stay available, admins and coaches are exempt, and members can't disconnect. With no Strava keys the requirement is off, so a missing key can never lock everyone out.

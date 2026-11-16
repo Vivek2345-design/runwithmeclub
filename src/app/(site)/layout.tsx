@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { NewEventPopupLoader } from "@/components/NewEventPopupLoader";
 import { SiteMenu, ThemeToggle } from "@/components/client";
 import { BRAND, CONTACT_EMAIL } from "@/lib/brand";
 import { getUser } from "@/lib/session";
@@ -47,6 +48,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
       </header>
       <main id="main" className="flex-1">{children}</main>
+      {user && <NewEventPopupLoader />}
       <footer className="border-t border-line bg-surface">
         <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-1">

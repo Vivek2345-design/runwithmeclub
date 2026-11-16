@@ -12,6 +12,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Development only: allows opening the dev server via 127.0.0.1 as well as localhost. No effect in production.
+  allowedDevOrigins: ["127.0.0.1"],
   // GPX uploads go through server actions; the default limit is 1 MB but the form allows 5 MB.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {

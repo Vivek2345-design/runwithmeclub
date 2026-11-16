@@ -1,4 +1,5 @@
 import { Logo } from "@/components/Logo";
+import { NewEventPopupLoader } from "@/components/NewEventPopupLoader";
 import { AppFrame, type NavItem } from "@/components/client";
 import { Sidebar } from "@/components/Sidebar";
 import { requireUser } from "@/lib/session";
@@ -21,6 +22,7 @@ export default async function MemberLayout({ children }: { children: React.React
   return (
     <AppFrame sidebar={<Sidebar user={user} items={ITEMS} area="member" />} topLabel={<Logo size={28} />}>
       {children}
+      <NewEventPopupLoader />
     </AppFrame>
   );
 }

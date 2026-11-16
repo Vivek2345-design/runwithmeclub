@@ -79,7 +79,7 @@ export async function signup(_prev: SignupState, formData: FormData): Promise<Si
   const role = isFirst || env.adminEmails.includes(d.email) ? "ADMIN" : "MEMBER";
   const user = await db.user.create({
     data: {
-      name: d.name, email: d.email, passwordHash: hashPassword(d.password), role,
+      name: d.name, email: d.email, passwordHash: hashPassword(d.password), role, eventsSeenAt: new Date(),
       dateOfBirth: parseDob(d.dateOfBirth), phone: d.phone, address: d.address, city: d.city, state: d.state, pincode: d.pincode, tshirtSize: d.tshirtSize,
     },
   });

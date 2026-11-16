@@ -34,7 +34,7 @@ export async function updateProfile(formData: FormData) {
   const p = profileSchema.safeParse(Object.fromEntries(formData));
   if (!p.success) redirect("/profile?error=invalid");
   const d = p.data;
-  await db.user.update({ where: { id: user.id }, data: { ...d, phone: d.phone ?? null, address: d.address ?? null, city: d.city ?? null, state: d.state ?? null, pincode: d.pincode ?? null, tshirtSize: d.tshirtSize ?? null } });
+  await db.user.update({ where: { id: user.id }, data: { ...d, emailEvents: formData.get("emailEvents") === "on", phone: d.phone ?? null, address: d.address ?? null, city: d.city ?? null, state: d.state ?? null, pincode: d.pincode ?? null, tshirtSize: d.tshirtSize ?? null } });
   revalidatePath("/", "layout");
   redirect("/profile?ok=saved");
 }

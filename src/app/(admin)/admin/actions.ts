@@ -6,6 +6,7 @@ import { z } from "zod";
 import { generateTempPassword, hashPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { promoteWaitlistIds } from "@/lib/events";
+import { announceEvent } from "@/lib/announce";
 import { eventEmail } from "@/lib/notify";
 import { parseIstInput, slugify } from "@/lib/format";
 import { safeHttpUrl } from "@/lib/url";
@@ -108,9 +109,12 @@ export async function createEvent(formData: FormData) {
   let slug = slugify(d.title);
   if (await db.event.findUnique({ where: { slug } })) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
   const e = await db.event.create({ data: { ...d, slug, createdById: staff.id } });
+  // "Notify all members" emails everyone who hasn't opted out and shows them a popup. Only for published, upcoming events.
+  const notify = formData.get("notify") === "on" && e.status === "PUBLISHED" && e.startsAt > new Date();
+  if (notify) void announceEvent(e.id);
   revalidatePath("/events");
   revalidatePath("/");
-  redirect(`/admin/events/${e.id}?ok=created`);
+  redirect(`/admin/events/${e.id}?ok=${notify ? "notified" : "created"}`);
 }
 
 export async function updateEvent(id: string, formData: FormData) {
@@ -119,9 +123,12 @@ export async function updateEvent(id: string, formData: FormData) {
   if (!d) redirect(`/admin/events/${id}?error=invalid`);
   await db.event.update({ where: { id }, data: d });
   for (const uid of await promoteWaitlistIds(id)) void eventEmail(uid, id, "promoted"); // a larger capacity may free places
+  // Publishing a draft (or ticking the box on a not-yet-announced event) announces it once; announceEvent ignores repeats.
+  const notify = formData.get("notify") === "on" && d.status === "PUBLISHED" && d.startsAt > new Date();
+  if (notify) void announceEvent(id);
   revalidatePath("/events");
   revalidatePath("/");
-  redirect(`/admin/events/${id}?ok=updated`);
+  redirect(`/admin/events/${id}?ok=${notify ? "notified" : "updated"}`);
 }
 
 export async function deleteEvent(id: string) {

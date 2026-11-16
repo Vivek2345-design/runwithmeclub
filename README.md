@@ -12,6 +12,8 @@ A complete running-club website and management platform: public site, member app
 
 **Admin area (roles: ADMIN, COACH)** - club overview, members (search, filters, CSV export, plan and membership dates, pace groups, private notes, suspend, role changes, one-time password reset, delete), events (create/edit, registrations, waitlist promotion, check-in, attendee CSV), training plans (assign to one member, a pace group, or everyone), pace groups, challenges, announcements (members only or public), contact inbox.
 
+**New-event announcements** - creating an event can email all members and show them a one-time popup (opt-out in Profile or via the email unsubscribe link).
+
 **Optional Strava** - members can link Strava in their profile; the site works fully without it.
 
 ## Run locally

@@ -17,7 +17,7 @@ const listening = (port) =>
 /** Starts a Postgres server (initialising its data dir the first time). Returns { stop, started }. */
 export async function startLocalPostgres({ dir = ".pgdata", port = DEV_PORT, database = "runwithme" } = {}) {
   if (await listening(port)) return { started: false, stop: async () => {} };
-  const pg = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true, onLog: () => {}, onError: (e) => { const m = String(e); if (!/terminating connection|Connection terminated/.test(m)) console.error("[postgres]", m.trim()); } });
+  const pg = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true, postgresFlags: ["-c", "timezone=UTC"], onLog: () => {}, onError: (e) => { const m = String(e); if (!/terminating connection|Connection terminated/.test(m)) console.error("[postgres]", m.trim()); } });
   if (!existsSync(`${dir}/PG_VERSION`)) await pg.initialise();
   await pg.start();
   try { await pg.createDatabase(database); } catch { /* already exists */ }

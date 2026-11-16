@@ -45,6 +45,10 @@ model User {
 
   createdAt   DateTime @default(now())
   lastLoginAt DateTime?
+  // Email me about new events (can be switched off in Profile or via the unsubscribe link)
+  emailEvents  Boolean   @default(true)
+  // New-event popups are shown for events announced after this moment
+  eventsSeenAt DateTime  @default(now())
 
   activities    Activity[]
   registrations Registration[]
@@ -108,6 +112,8 @@ model Event {
   priceInr      Int      @default(0)
   // Optional external sign-up page (Google Form, payment page...). When set, the public "Register now" button opens it.
   registrationUrl String?
+  // Set once, when members were emailed / shown the popup; guarantees one announcement per event
+  notifiedAt    DateTime?
   hue           Int      @default(18)
   createdById   String?
   createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
