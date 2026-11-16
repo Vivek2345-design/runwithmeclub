@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/groups", label: "Pace groups", icon: "flame" },
     { href: "/admin/challenges", label: "Challenges", icon: "trophy" },
     { href: "/admin/announcements", label: "Announcements", icon: "megaphone" },
+    { href: "/admin/email", label: "Send email", icon: "send" },
     { href: "/admin/messages", label: "Messages", icon: "mail", badge: unread },
   ];
   return (

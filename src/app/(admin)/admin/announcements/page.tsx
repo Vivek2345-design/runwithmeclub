@@ -1,11 +1,14 @@
 import { Pin } from "lucide-react";
 import type { Metadata } from "next";
 import { ConfirmButton, SubmitButton } from "@/components/client";
+import { EmailComposer } from "@/components/EmailComposer";
 import { EmptyState, Field, Flash, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
-import { fmtDate } from "@/lib/format";
+import { audienceOptions } from "@/lib/campaign";
+import { fmtDate, fmtDateShort } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
 import { createAnnouncement, deleteAnnouncement, togglePin } from "../actions";
+import { sendEmailAction } from "../email-actions";
 
 export const metadata: Metadata = { title: "Announcements" };
 export const dynamic = "force-dynamic";
@@ -13,7 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function AdminAnnouncements({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireStaff();
   const sp = await searchParams;
-  const posts = await db.announcement.findMany({ orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], include: { author: { select: { name: true } } } });
+  const [posts, options, emailed] = await Promise.all([
+    db.announcement.findMany({ orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], include: { author: { select: { name: true } } } }),
+    audienceOptions(),
+    db.emailCampaign.groupBy({ by: ["refId"], where: { kind: "ANNOUNCEMENT" }, _count: true, _max: { createdAt: true } }),
+  ]);
+  const lastEmailed = new Map(emailed.map((c) => [c.refId, c._max.createdAt]));
   return (
     <>
       <PageHeader title="Announcements" description="Post news to members, and optionally to the public News page." />
@@ -30,6 +38,12 @@ export default async function AdminAnnouncements({ searchParams }: { searchParam
                 <form action={togglePin.bind(null, n.id)}><SubmitButton className="btn btn-sm" pendingText="…">{n.pinned ? "Unpin" : "Pin"}</SubmitButton></form>
                 <form action={deleteAnnouncement.bind(null, n.id)}><ConfirmButton message="Delete this announcement?" className="btn btn-sm btn-ghost btn-danger">Delete</ConfirmButton></form>
               </div>
+              <details className="mt-3 rounded-xl border border-line">
+                <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold">Email this to members{lastEmailed.get(n.id) && <span className="ml-2 badge badge-good">Emailed {fmtDateShort(lastEmailed.get(n.id)!)}</span>}</summary>
+                <div className="border-t border-line p-3">
+                  <EmailComposer action={sendEmailAction} options={options} kind="ANNOUNCEMENT" refId={n.id} returnTo="/admin/announcements" defaults={{ audience: "all", subject: n.title, message: n.body }} />
+                </div>
+              </details>
             </article>
           ))}
         </div>

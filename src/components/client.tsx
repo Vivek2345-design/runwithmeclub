@@ -2,7 +2,7 @@
 
 import {
   Activity, Bell, CalendarDays, ClipboardList, Dumbbell, Flame, Footprints, LayoutDashboard, LogOut, Mail, Medal, Megaphone,
-  Menu, Moon, Settings, ShieldCheck, Sun, Target, Trophy, User, Users, X, Zap,
+  Menu, Moon, Send, Settings, ShieldCheck, Sun, Target, Trophy, User, Users, X, Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +12,7 @@ import { useFormStatus } from "react-dom";
 const ICONS = {
   dashboard: LayoutDashboard, activity: Activity, calendar: CalendarDays, plan: ClipboardList, events: Footprints, trophy: Trophy,
   target: Target, medal: Medal, megaphone: Megaphone, user: User, users: Users, shield: ShieldCheck, mail: Mail, dumbbell: Dumbbell,
-  settings: Settings, bell: Bell, flame: Flame, zap: Zap, logout: LogOut,
+  settings: Settings, bell: Bell, flame: Flame, zap: Zap, logout: LogOut, send: Send,
 };
 export type IconKey = keyof typeof ICONS;
 export type NavItem = { href: string; label: string; icon: IconKey; exact?: boolean; badge?: number };

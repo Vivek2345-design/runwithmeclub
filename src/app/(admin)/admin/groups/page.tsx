@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ConfirmButton, SubmitButton } from "@/components/client";
+import { EmailComposer } from "@/components/EmailComposer";
 import { EmptyState, Field, Flash, PageHeader } from "@/components/ui";
+import { audienceOptions } from "@/lib/campaign";
 import { db } from "@/lib/db";
+import { fmtDateShort } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
 import { createGroup, deleteGroup } from "../actions";
+import { sendEmailAction } from "../email-actions";
 
 export const metadata: Metadata = { title: "Pace groups" };
 export const dynamic = "force-dynamic";
@@ -12,7 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function GroupsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireStaff();
   const sp = await searchParams;
-  const groups = await db.group.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { members: true } } } });
+  const [groups, options, emailed] = await Promise.all([
+    db.group.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { members: true } } } }),
+    audienceOptions(),
+    db.emailCampaign.groupBy({ by: ["refId"], where: { kind: "GROUP" }, _max: { createdAt: true } }),
+  ]);
+  const lastEmailed = new Map(emailed.map((c) => [c.refId, c._max.createdAt]));
   return (
     <>
       <PageHeader title="Pace groups" description="Organise members by pace or purpose, then assign workouts to a whole group at once." />
@@ -26,6 +35,12 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
               {g.paceLabel && <p className="mt-1 text-sm font-semibold" style={{ color: g.color }}>{g.paceLabel}</p>}
               {g.description && <p className="mt-2 text-sm text-muted">{g.description}</p>}
               <div className="mt-4 flex gap-2"><Link href={`/admin/members?group=${g.id}`} className="btn btn-sm">View members</Link><form action={deleteGroup.bind(null, g.id)}><ConfirmButton message={`Delete the ${g.name} group? Members stay in the club but lose this group.`} className="btn btn-sm btn-ghost btn-danger">Delete</ConfirmButton></form></div>
+              <details className="mt-3 rounded-xl border border-line">
+                <summary className="cursor-pointer select-none px-3 py-2 text-sm font-semibold">Email this group{lastEmailed.get(g.id) && <span className="ml-2 badge badge-good">Emailed {fmtDateShort(lastEmailed.get(g.id)!)}</span>}</summary>
+                <div className="border-t border-line p-3">
+                  <EmailComposer action={sendEmailAction} options={options} kind="GROUP" refId={g.id} returnTo="/admin/groups" defaults={{ audience: `group:${g.id}`, subject: `${g.name}: ` }} />
+                </div>
+              </details>
             </div>
           ))}
         </div>

@@ -22,7 +22,7 @@ export function eventAnnouncementMail(user: Recipient & { email: string }, e: Ev
   ].filter(Boolean).join("\n");
   const blurb = e.description.length > 280 ? `${e.description.slice(0, 277).trimEnd()}...` : e.description;
   const body = `Hi ${user.name.split(" ")[0]},\n\nWe've just added a new event to the club calendar.\n\n${e.title}\n${details}\n\n${blurb}`;
-  const footer = `You're receiving this because you're a RunWithMeClub member. Unsubscribe from event emails: ${unsub}`;
+  const footer = `You're receiving this because you're a RunWithMeClub member. Unsubscribe from club emails: ${unsub}`;
   return {
     to: user.email,
     subject: `New event: ${e.title}`,

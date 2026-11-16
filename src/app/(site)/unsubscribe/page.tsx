@@ -14,13 +14,13 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
       {sp.done ? (
         <>
           <h1 className="text-3xl font-extrabold">You&rsquo;re unsubscribed</h1>
-          <p className="mt-3 text-muted">You won&rsquo;t get emails about new events any more. You can switch them back on any time in your Profile.</p>
+          <p className="mt-3 text-muted">You won&rsquo;t get club emails any more. You can switch them back on any time in your Profile.</p>
           <Link href="/" className="btn mt-6">Back to the site</Link>
         </>
       ) : valid ? (
         <>
           <h1 className="text-3xl font-extrabold">Stop event emails?</h1>
-          <p className="mt-3 text-muted">You&rsquo;ll no longer get an email when we add a new event. Account emails such as password resets will still be sent.</p>
+          <p className="mt-3 text-muted">You&rsquo;ll no longer get club emails such as new events, announcements and group messages. Account emails such as password resets will still be sent.</p>
           <form action={unsubscribeEvents.bind(null, sp.u!, sp.t!)} className="mt-6"><SubmitButton className="btn btn-primary">Yes, unsubscribe me</SubmitButton></form>
         </>
       ) : (

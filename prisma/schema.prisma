@@ -58,6 +58,7 @@ model User {
   announcements Announcement[]
   events        Event[]
   resetTokens   PasswordResetToken[]
+  campaigns     EmailCampaign[]
 }
 
 model Group {
@@ -214,4 +215,24 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// A record of every mass email an admin sent (who, to whom, how many), for accountability.
+// kind: ANNOUNCEMENT | EVENT | GROUP | CUSTOM
+model EmailCampaign {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  kind        String
+  refId       String?
+  audience    String
+  subject     String
+  body        String
+  recipients  Int
+  sent        Int      @default(0)
+  failed      Int      @default(0)
+
+  @@index([createdAt])
+  @@index([kind, refId])
 }

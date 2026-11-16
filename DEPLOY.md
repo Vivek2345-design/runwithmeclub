@@ -107,6 +107,10 @@ When an admin creates a published, upcoming event, the **Notify all members** bo
 
 **Mind your Resend limits.** The free Resend plan allows about 100 emails per day and 3,000 per month. One announcement sends one email per member, so a club with more than 100 members will hit the daily cap on a single announcement (the rest are dropped and the server log says how many failed). Upgrade the Resend plan before your membership grows past that, or announce fewer events by unticking the box for minor ones.
 
+## Sending emails on demand ("Email" buttons)
+
+Admins and coaches can email members from four places: **Announcements** (Email this to members), an **event** page (Email members about this event, with an option for only the people registered), **Pace groups** (Email this group), and the **Send email** page for anything else. Every message goes to the chosen audience only, skips members who unsubscribed, starts with the member's first name and ends with an unsubscribe link. The composer shows how many people it will reach and asks for confirmation, "Just me" sends a test first, an identical resend within two minutes is blocked, and each person can send at most 10 emails per hour. **Send email** keeps a log of everything sent (who, to whom, how many were accepted). These emails count against the same Resend limits as above.
+
 ## Strava is mandatory for members (on by default)
 
 Once `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` are set, **every member must connect Strava**. Signup ends by sending the new member straight to Strava; until they connect, member pages and event registration redirect to a "Connect with Strava" page. Profile and the public pages stay available, admins and coaches are exempt, and members can't disconnect. With no Strava keys the requirement is off, so a missing key can never lock everyone out.

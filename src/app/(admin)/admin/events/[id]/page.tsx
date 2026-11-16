@@ -2,13 +2,16 @@ import { Download, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EmailComposer } from "@/components/EmailComposer";
 import { EventForm } from "@/components/EventForm";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { Avatar, Badge, Flash, PageHeader, StatCard } from "@/components/ui";
 import { db } from "@/lib/db";
-import { fmtDateTime } from "@/lib/format";
+import { audienceOptions } from "@/lib/campaign";
+import { fmtDateLong, fmtDateTime, fmtDateShort, fmtTime } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
 import { deleteEvent, removeRegistration, toggleCheckIn, updateEvent } from "../../actions";
+import { sendEmailAction } from "../../email-actions";
 
 export const metadata: Metadata = { title: "Event" };
 export const dynamic = "force-dynamic";
@@ -22,6 +25,11 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
   const going = e.registrations.filter((r) => r.status === "GOING");
   const wait = e.registrations.filter((r) => r.status === "WAITLIST");
   const checked = going.filter((r) => r.checkedInAt).length;
+  // Events registered on an external page have no club registrations, so "only people registered" isn't offered for them.
+  const [options, lastEmail] = await Promise.all([
+    audienceOptions({ eventId: e.registrationUrl ? undefined : e.id }),
+    db.emailCampaign.findFirst({ where: { kind: "EVENT", refId: e.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+  ]);
 
   const row = (r: (typeof e.registrations)[number], idx: number) => (
     <tr key={r.id}>
@@ -67,6 +75,21 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
           </>)}
         </div>
         <aside className="min-w-0 space-y-6">
+          {e.status === "PUBLISHED" && (
+            <details className="card !p-0" open={sp.error === "no_recipients" || sp.error === "duplicate_email"}>
+              <summary className="cursor-pointer select-none px-5 py-4 font-bold">Email members about this event{lastEmail && <span className="ml-2 badge badge-good">Last emailed {fmtDateShort(lastEmail.createdAt)}</span>}</summary>
+              <div className="border-t border-line p-5">
+                <EmailComposer
+                  action={sendEmailAction}
+                  options={options}
+                  kind="EVENT"
+                  refId={e.id}
+                  returnTo={`/admin/events/${e.id}`}
+                  defaults={{ audience: "all", subject: `Reminder: ${e.title}`, message: `A reminder about ${e.title}.\n\nWhen: ${fmtDateLong(e.startsAt)}, ${fmtTime(e.startsAt)} IST\nWhere: ${e.location}\n\nSee you there!` }}
+                />
+              </div>
+            </details>
+          )}
           <section className="card"><h2 className="mb-4 font-bold">Edit event</h2><EventForm action={updateEvent.bind(null, e.id)} e={e} submit="Save changes" /></section>
           <section className="card !border-bad/40"><h2 className="font-bold">Delete event</h2><p className="mb-3 mt-1 text-sm text-muted">Removes the event and all its registrations. To keep history, cancel it instead.</p><form action={deleteEvent.bind(null, e.id)}><ConfirmButton message="Delete this event and all registrations?" className="btn btn-danger btn-sm">Delete event</ConfirmButton></form></section>
         </aside>
