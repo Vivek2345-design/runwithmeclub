@@ -42,19 +42,29 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
       <PageHeader back={{ href: "/admin/events", label: "Events" }} title={e.title} description={fmtDateTime(e.startsAt)}
         actions={<><Badge tone={e.status === "PUBLISHED" ? "badge-good" : e.status === "DRAFT" ? "badge-warn" : "badge-bad"}>{e.status}</Badge>{e.status !== "DRAFT" && <Link href={`/events/${e.slug}`} className="btn btn-sm" target="_blank"><ExternalLink size={15} /> Public page</Link>}<a href={`/admin/events/${e.id}/export`} className="btn btn-sm"><Download size={15} /> Attendees CSV</a></>} />
       <Flash ok={sp.ok} error={sp.error} />
+      {e.registrationUrl ? (
+        <div className="mb-6 grid gap-3 md:grid-cols-2">
+          <StatCard label="Fee" value={e.priceInr ? `₹${e.priceInr}` : "Free"} tone="teal" />
+          <div className="card"><div className="text-xs font-semibold uppercase tracking-wide text-muted">Registration</div><a href={e.registrationUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm font-semibold text-brand hover:underline">{e.registrationUrl}</a><p className="mt-1 text-xs text-muted">Sign-ups happen on this external page, so the club doesn&rsquo;t count who&rsquo;s going.</p></div>
+        </div>
+      ) : (
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Going" value={going.length} hint={e.capacity ? `of ${e.capacity} places` : "unlimited"} />
         <StatCard label="Waitlist" value={wait.length} tone="warn" />
         <StatCard label="Checked in" value={checked} tone="good" hint={going.length ? `${Math.round((checked / going.length) * 100)}% of going` : undefined} />
         <StatCard label="Fee" value={e.priceInr ? `₹${e.priceInr}` : "Free"} tone="teal" />
       </div>
+      )}
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div className="min-w-0 space-y-6">
+          {!e.registrationUrl && (<>
           <section className="card !p-2 sm:!p-4">
             <h2 className="mb-2 px-2 font-bold sm:px-0">Going ({going.length})</h2>
             {going.length === 0 ? <p className="px-2 pb-2 text-sm text-muted">No registrations yet.</p> : <div className="overflow-x-auto"><table className="table"><tbody>{going.map(row)}</tbody></table></div>}
           </section>
           {wait.length > 0 && <section className="card !p-2 sm:!p-4"><h2 className="mb-2 px-2 font-bold sm:px-0">Waitlist ({wait.length})</h2><div className="overflow-x-auto"><table className="table"><tbody>{wait.map(row)}</tbody></table></div></section>}
+          </>)}
         </div>
         <aside className="min-w-0 space-y-6">
           <section className="card"><h2 className="mb-4 font-bold">Edit event</h2><EventForm action={updateEvent.bind(null, e.id)} e={e} submit="Save changes" /></section>

@@ -1,18 +1,20 @@
-import { Calendar, Clock, MapPin, Route, Users } from "lucide-react";
+import { Calendar, Clock, ExternalLink, MapPin, Route, Users } from "lucide-react";
 import Link from "next/link";
 import { EVENT_TYPES, fmtDay, fmtMonth, fmtTime, fmtWeekday, inr } from "@/lib/format";
 import { Badge } from "./ui";
 
 type EventLike = {
   slug: string; title: string; type: string; status: string; startsAt: Date; location: string;
-  distanceKm: number | null; capacity: number | null; priceInr: number; hue: number;
+  distanceKm: number | null; capacity: number | null; priceInr: number; hue: number; registrationUrl?: string | null;
   _count?: { registrations: number };
 };
 
 export function EventCard({ e }: { e: EventLike }) {
   const t = EVENT_TYPES[e.type] ?? EVENT_TYPES.GROUP_RUN;
   const going = e._count?.registrations ?? 0;
-  const full = e.capacity !== null && going >= e.capacity;
+  // Events with an external sign-up link are registered elsewhere, so the club has no real "going" count to show.
+  const external = Boolean(e.registrationUrl);
+  const full = !external && e.capacity !== null && going >= e.capacity;
   return (
     <Link href={`/events/${e.slug}`} className="card hover-lift group flex flex-col overflow-hidden !p-0">
       <div
@@ -36,7 +38,7 @@ export function EventCard({ e }: { e: EventLike }) {
           {e.distanceKm ? <li className="flex items-center gap-2"><Route size={15} />{e.distanceKm} km</li> : null}
         </ul>
         <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm">
-          <span className="flex items-center gap-1.5 text-muted"><Users size={15} />{going}{e.capacity ? ` / ${e.capacity}` : ""} going</span>
+          {external ? <span className="flex items-center gap-1.5 text-muted"><ExternalLink size={15} />Register online</span> : <span className="flex items-center gap-1.5 text-muted"><Users size={15} />{going}{e.capacity ? ` / ${e.capacity}` : ""} going</span>}
           {e.status === "CANCELLED" ? <Badge tone="badge-bad">Cancelled</Badge> : full ? <Badge tone="badge-warn">Full</Badge> : <span className="font-semibold">{inr(e.priceInr)}</span>}
         </div>
       </div>

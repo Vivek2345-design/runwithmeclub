@@ -72,6 +72,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <h2 className="text-xl font-bold">About this event</h2>
           <p className="mt-3 whitespace-pre-line leading-7 text-muted">{e.description}</p>
 
+          {/* External sign-up events are registered elsewhere, so there is no real attendee list or count. */}
+          {!e.registrationUrl && (
+            <>
           <h2 className="mt-10 text-xl font-bold">Who&rsquo;s going ({going.length})</h2>
           {going.length === 0 ? (
             <p className="mt-3 text-sm text-muted">Be the first to register.</p>
@@ -83,6 +86,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               {going.length > 30 && <li className="self-center text-sm text-muted">+{going.length - 30} more</li>}
             </ul>
           )}
+            </>
+          )}
         </div>
 
         <aside className="space-y-4">
@@ -92,7 +97,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <li className="flex gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.location}</span></li>
               {e.distanceKm ? <li className="flex gap-3"><Route size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.distanceKm} km</span></li> : null}
               <li className="flex gap-3"><IndianRupee size={18} className="mt-0.5 shrink-0 text-brand" /><span>{inr(e.priceInr)}</span></li>
-              <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{going.length}{e.capacity ? ` of ${e.capacity}` : ""} going{waitlist.length > 0 && <span className="text-muted"> &middot; {waitlist.length} waitlisted</span>}</span></li>
+              {e.registrationUrl ? (
+                e.capacity ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.capacity} places</span></li> : null
+              ) : (
+                <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{going.length}{e.capacity ? ` of ${e.capacity}` : ""} going{waitlist.length > 0 && <span className="text-muted"> &middot; {waitlist.length} waitlisted</span>}</span></li>
+              )}
             </ul>
 
             {open && e.registrationUrl && (
