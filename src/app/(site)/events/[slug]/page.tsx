@@ -1,4 +1,4 @@
-import { CalendarPlus, Clock, IndianRupee, MapPin, Route, Users } from "lucide-react";
+import { CalendarPlus, Clock, ExternalLink, IndianRupee, MapPin, Route, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,7 +49,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: e.location },
     description: e.description,
-    offers: { "@type": "Offer", price: e.priceInr, priceCurrency: "INR", url: `${env.appUrl}/events/${e.slug}` },
+    offers: { "@type": "Offer", price: e.priceInr, priceCurrency: "INR", url: e.registrationUrl ?? `${env.appUrl}/events/${e.slug}` },
     organizer: { "@type": "Organization", name: "RunWithMeClub", url: env.appUrl },
   };
 
@@ -95,7 +95,14 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{going.length}{e.capacity ? ` of ${e.capacity}` : ""} going{waitlist.length > 0 && <span className="text-muted"> &middot; {waitlist.length} waitlisted</span>}</span></li>
             </ul>
 
-            {open && (
+            {open && e.registrationUrl && (
+              <div className="border-t border-line pt-4">
+                {/* External sign-up (e.g. a form or payment page). Opens in a new tab; noopener keeps that page from controlling this one. */}
+                <a href={e.registrationUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Register now <ExternalLink size={16} /></a>
+                <p className="mt-2 text-center text-xs text-muted">You&rsquo;ll complete registration on another page.</p>
+              </div>
+            )}
+            {open && !e.registrationUrl && (
               <div className="border-t border-line pt-4">
                 {!user ? (
                   <Link href={`/login?next=${encodeURIComponent(`/events/${e.slug}`)}`} className="btn btn-primary w-full">Log in to register</Link>

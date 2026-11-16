@@ -24,6 +24,9 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
         <Field label="Capacity" htmlFor="capacity" hint="Leave blank for unlimited."><input id="capacity" name="capacity" type="number" min="1" className="input" defaultValue={e?.capacity ?? ""} /></Field>
         <Field label="Fee (₹)" htmlFor="priceInr" hint="0 = free."><input id="priceInr" name="priceInr" type="number" min="0" className="input" defaultValue={e?.priceInr ?? 0} /></Field>
       </div>
+      <Field label="Registration link (optional)" htmlFor="registrationUrl" hint="Where the Register now button should go, for example a Google Form or payment page. Leave blank to use the club&rsquo;s own registration.">
+        <input id="registrationUrl" name="registrationUrl" type="text" inputMode="url" className="input" maxLength={500} placeholder="https://forms.gle/..." defaultValue={e?.registrationUrl ?? ""} />
+      </Field>
       <Field label="Description" htmlFor="description"><textarea id="description" name="description" className="input" rows={6} required minLength={10} maxLength={5000} defaultValue={e?.description} placeholder="What to expect, pace, what to bring…" /></Field>
       <SubmitButton>{submit}</SubmitButton>
     </form>

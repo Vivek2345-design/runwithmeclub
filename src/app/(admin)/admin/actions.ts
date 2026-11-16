@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { promoteWaitlistIds } from "@/lib/events";
 import { eventEmail } from "@/lib/notify";
 import { parseIstInput, slugify } from "@/lib/format";
+import { safeHttpUrl } from "@/lib/url";
 import { requireAdmin, requireStaff } from "@/lib/session";
 
 const IST = "+05:30";
@@ -83,6 +84,7 @@ const eventSchema = z.object({
   distanceKm: optNum(0, 1000),
   capacity: optNum(1, 100000),
   priceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(1000000)),
+  registrationUrl: z.string().trim().max(500).optional(),
   hue: z.preprocess((v) => Number(v), z.number().int().min(0).max(360)),
   description: z.string().trim().min(10).max(5000),
 });
@@ -93,7 +95,10 @@ function parseEvent(formData: FormData) {
   const startsAt = parseIstInput(p.data.startsAt);
   const endsAt = p.data.endsAt ? parseIstInput(p.data.endsAt) : null;
   if (!startsAt || (p.data.endsAt && !endsAt) || (endsAt && endsAt <= startsAt)) return null;
-  return { ...p.data, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
+  // A pasted link must be a real http(s) address; anything else (javascript:, data:, a typo) is rejected, not saved.
+  const registrationUrl = p.data.registrationUrl ? safeHttpUrl(p.data.registrationUrl) : null;
+  if (p.data.registrationUrl && !registrationUrl) return null;
+  return { ...p.data, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
 }
 
 export async function createEvent(formData: FormData) {

@@ -106,6 +106,8 @@ model Event {
   distanceKm    Float?
   capacity      Int?
   priceInr      Int      @default(0)
+  // Optional external sign-up page (Google Form, payment page...). When set, the public "Register now" button opens it.
+  registrationUrl String?
   hue           Int      @default(18)
   createdById   String?
   createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
