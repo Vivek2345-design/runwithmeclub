@@ -43,9 +43,25 @@ export const env = {
   get razorpayWebhookSecret() {
     return process.env.RAZORPAY_WEBHOOK_SECRET ?? "";
   },
-  /** Online payment is switched on only when both API keys are set; otherwise the site behaves as before. */
+  get phonepe() {
+    return {
+      clientId: process.env.PHONEPE_CLIENT_ID ?? "",
+      clientSecret: process.env.PHONEPE_CLIENT_SECRET ?? "",
+      clientVersion: process.env.PHONEPE_CLIENT_VERSION || "1",
+      // Real money only when explicitly set to "production"; anything else uses PhonePe's test environment.
+      production: process.env.PHONEPE_ENV === "production",
+      webhookUsername: process.env.PHONEPE_WEBHOOK_USERNAME ?? "",
+      webhookPassword: process.env.PHONEPE_WEBHOOK_PASSWORD ?? "",
+    };
+  },
+  /** PhonePe is used when its keys are set, otherwise Razorpay, otherwise online payment is off. */
+  get paymentGateway(): "PHONEPE" | "RAZORPAY" | null {
+    if (process.env.PHONEPE_CLIENT_ID && process.env.PHONEPE_CLIENT_SECRET) return "PHONEPE";
+    if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) return "RAZORPAY";
+    return null;
+  },
   get paymentsEnabled() {
-    return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+    return this.paymentGateway !== null;
   },
   get stravaConfigured() {
     return Boolean(process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET);

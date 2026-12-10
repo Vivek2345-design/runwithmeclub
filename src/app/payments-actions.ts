@@ -56,7 +56,7 @@ export async function confirmPayment(input: unknown): Promise<{ redirectTo: stri
   }
   if ((r.result === "paid" || r.result === "needs_refund") && r.paymentRowId) void paymentEmail(r.paymentRowId);
 
-  const row = await db.payment.findUnique({ where: { razorpayOrderId: p.data.orderId } });
+  const row = await db.payment.findUnique({ where: { gatewayOrderId: p.data.orderId } });
   revalidatePath("/", "layout");
   const event = row?.eventId ? await db.event.findUnique({ where: { id: row.eventId }, select: { slug: true } }) : null;
   const page = !event ? "/profile" : p.data.token ? `/events/${event.slug}/registered/${p.data.token}` : `/events/${event.slug}`;

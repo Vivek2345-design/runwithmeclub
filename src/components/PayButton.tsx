@@ -22,7 +22,7 @@ function loadCheckout(): Promise<boolean> {
   });
 }
 
-/** Opens Razorpay's secure checkout window. Card and UPI details go to Razorpay and never touch this site. */
+/** Starts a payment with PhonePe or Razorpay. Card and UPI details go to the gateway and never touch this site. */
 export function PayButton({ purchase, label, className = "btn btn-primary w-full" }: { purchase: { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" } | { kind: "ADDON"; token: string }; label: string; className?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -33,9 +33,11 @@ export function PayButton({ purchase, label, className = "btn btn-primary w-full
     setError("");
     const fail = (m: string) => { setError(m); setBusy(false); };
     try {
-      if (!(await loadCheckout())) return fail("Couldn't load the payment window. Check your connection and try again.");
       const order = await startCheckout(purchase);
       if ("error" in order) return fail(order.error);
+      // PhonePe: leave for its payment page; it sends the payer back to /payments/return.
+      if (order.gateway === "PHONEPE") return window.location.assign(order.redirectUrl);
+      if (!(await loadCheckout())) return fail("Couldn't load the payment window. Check your connection and try again.");
       new window.Razorpay!({
         key: order.keyId,
         order_id: order.orderId,

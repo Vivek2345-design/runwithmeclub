@@ -1,12 +1,34 @@
+import { randomBytes } from "node:crypto";
 import { PLANS, type PlanKey } from "./brand";
 import { db } from "./db";
 import { env } from "./env";
 import { registerWith } from "./events";
+import { createPhonepePayment, phonepeStatus } from "./phonepe";
 import { capturePayment, createOrder, fetchPayment, verifyCheckoutSignature } from "./razorpay";
 
 export type Purchase = { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" };
 
-export type Checkout = { keyId: string; orderId: string; amount: number; description: string };
+// Razorpay opens a window on our page; PhonePe sends the payer to its own page and back.
+export type Checkout =
+  | { gateway: "RAZORPAY"; keyId: string; orderId: string; amount: number; description: string }
+  | { gateway: "PHONEPE"; orderId: string; redirectUrl: string };
+
+type OrderRow = { userId?: string; kind: string; eventId?: string | null; entryId?: string; plan?: string | null; description: string; amountPaise: number };
+
+/** Opens an order with whichever gateway is configured and records it. */
+async function openOrder(row: OrderRow): Promise<Checkout> {
+  if (env.paymentGateway === "PHONEPE") {
+    // Our own unguessable id: it is also how the payer is recognised when PhonePe sends them back.
+    const orderId = `rwmc_${randomBytes(18).toString("base64url")}`;
+    // Recorded first, so the payment can be matched even if the reply from PhonePe is lost.
+    await db.payment.create({ data: { ...row, gateway: "PHONEPE", gatewayOrderId: orderId } });
+    const r = await createPhonepePayment(orderId, row.amountPaise, `${env.appUrl}/payments/return?o=${orderId}`);
+    return { gateway: "PHONEPE", orderId, redirectUrl: r.redirectUrl };
+  }
+  const order = await createOrder(row.amountPaise, `rwmc_${Date.now()}`, { kind: row.kind });
+  await db.payment.create({ data: { ...row, gateway: "RAZORPAY", gatewayOrderId: order.id } });
+  return { gateway: "RAZORPAY", keyId: env.razorpayKeyId, orderId: order.id, amount: row.amountPaise, description: row.description };
+}
 
 /** True if this member already has a successful, unrefunded payment for the event (so they can re-register for free). */
 export async function hasPaidForEvent(userId: string, eventId: string): Promise<boolean> {
@@ -43,11 +65,7 @@ export async function startPayment(userId: string, p: Purchase): Promise<Checkou
   }
 
   try {
-    const order = await createOrder(amountPaise, `rwmc_${Date.now()}`, { kind: p.kind, userId });
-    await db.payment.create({
-      data: { userId, kind: p.kind, eventId: p.kind === "EVENT" ? p.eventId : null, plan: p.kind === "MEMBERSHIP" ? p.plan : null, description, amountPaise, razorpayOrderId: order.id },
-    });
-    return { keyId: env.razorpayKeyId, orderId: order.id, amount: amountPaise, description };
+    return await openOrder({ userId, kind: p.kind, eventId: p.kind === "EVENT" ? p.eventId : null, plan: p.kind === "MEMBERSHIP" ? p.plan : null, description, amountPaise });
   } catch (e) {
     console.error("[payments] could not create order", e);
     return { error: "We couldn't start the payment. Please try again in a minute." };
@@ -65,9 +83,8 @@ export async function startAddonPayment(token: string): Promise<(Checkout & { pr
   const amountPaise = x.event.addonPriceInr * 100;
   const description = `${x.event.addonLabel} - ${x.event.title}`;
   try {
-    const order = await createOrder(amountPaise, `rwmc_${Date.now()}`, { kind: "ADDON", entryId: x.id });
-    await db.payment.create({ data: { kind: "ADDON", eventId: x.eventId, entryId: x.id, description, amountPaise, razorpayOrderId: order.id } });
-    return { keyId: env.razorpayKeyId, orderId: order.id, amount: amountPaise, description, prefill: { name: x.name, email: x.email, contact: x.phone } };
+    const checkout = await openOrder({ kind: "ADDON", eventId: x.eventId, entryId: x.id, description, amountPaise });
+    return { ...checkout, prefill: { name: x.name, email: x.email, contact: x.phone } };
   } catch (e) {
     console.error("[payments] could not create add-on order", e);
     return { error: "We couldn't start the payment. Please try again in a minute." };
@@ -89,7 +106,7 @@ export type Fulfilment = "paid" | "already" | "unknown_order" | "wrong_amount" |
  * both call it): only the first call changes anything, and payment and delivery are committed together.
  */
 export async function fulfilPayment(orderId: string, paymentId: string, amountPaise: number): Promise<{ result: Fulfilment; paymentRowId?: string }> {
-  const row = await db.payment.findUnique({ where: { razorpayOrderId: orderId } });
+  const row = await db.payment.findUnique({ where: { gatewayOrderId: orderId } });
   if (!row) return { result: "unknown_order" };
   if (row.amountPaise !== amountPaise) {
     console.error(`[payments] amount mismatch for ${orderId}: expected ${row.amountPaise}, got ${amountPaise}`);
@@ -99,7 +116,7 @@ export async function fulfilPayment(orderId: string, paymentId: string, amountPa
     // The conditional update is the lock: whoever flips the status first delivers.
     const claimed = await tx.payment.updateMany({
       where: { id: row.id, status: { in: ["CREATED", "FAILED"] } },
-      data: { status: "PAID", razorpayPaymentId: paymentId, paidAt: new Date() },
+      data: { status: "PAID", gatewayPaymentId: paymentId, paidAt: new Date() },
     });
     if (claimed.count !== 1) return { result: "already" as const, paymentRowId: row.id };
 
@@ -127,7 +144,7 @@ export async function fulfilPayment(orderId: string, paymentId: string, amountPa
 /** Called after the checkout window reports success. Checks the signature, then asks Razorpay itself what happened. */
 export async function confirmCheckout(userId: string, orderId: string, paymentId: string, signature: string) {
   if (!verifyCheckoutSignature(orderId, paymentId, signature)) return { result: "bad_signature" as const };
-  const row = await db.payment.findFirst({ where: { razorpayOrderId: orderId, userId } });
+  const row = await db.payment.findFirst({ where: { gatewayOrderId: orderId, userId } });
   if (!row) return { result: "unknown_order" as const };
   return settle(orderId, paymentId, row.amountPaise);
 }
@@ -136,7 +153,7 @@ export async function confirmCheckout(userId: string, orderId: string, paymentId
 export async function confirmAddonCheckout(token: string, orderId: string, paymentId: string, signature: string) {
   if (!verifyCheckoutSignature(orderId, paymentId, signature)) return { result: "bad_signature" as const };
   const x = await db.eventEntry.findUnique({ where: { token } });
-  const row = x ? await db.payment.findFirst({ where: { razorpayOrderId: orderId, entryId: x.id } }) : null;
+  const row = x ? await db.payment.findFirst({ where: { gatewayOrderId: orderId, entryId: x.id } }) : null;
   if (!row) return { result: "unknown_order" as const };
   return settle(orderId, paymentId, row.amountPaise);
 }
@@ -147,4 +164,24 @@ async function settle(orderId: string, paymentId: string, amountPaise: number) {
   if (p.status === "authorized") p = await capturePayment(paymentId, amountPaise);
   if (p.status !== "captured") return { result: "pending" as const };
   return fulfilPayment(orderId, paymentId, p.amount);
+}
+
+/**
+ * Asks PhonePe what happened to an order and delivers if it was paid. Used when the payer returns, by the webhook, and by
+ * staff re-checking a stuck payment. Safe to repeat.
+ */
+export async function settlePhonepe(orderId: string): Promise<{ result: Fulfilment | "pending" | "failed"; paymentRowId?: string }> {
+  const row = await db.payment.findUnique({ where: { gatewayOrderId: orderId } });
+  if (!row || row.gateway !== "PHONEPE") return { result: "unknown_order" };
+  if (row.status === "PAID" || row.status === "REFUNDED") return { result: "already", paymentRowId: row.id };
+  const s = await phonepeStatus(orderId);
+  if (s.state === "COMPLETED") {
+    const txn = s.paymentDetails?.find((d) => d.state === "COMPLETED")?.transactionId ?? s.orderId;
+    return fulfilPayment(orderId, txn, Number(s.amount));
+  }
+  if (s.state === "FAILED") {
+    await db.payment.updateMany({ where: { id: row.id, status: "CREATED" }, data: { status: "FAILED" } });
+    return { result: "failed", paymentRowId: row.id };
+  }
+  return { result: "pending", paymentRowId: row.id };
 }

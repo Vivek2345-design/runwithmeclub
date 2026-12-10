@@ -8,7 +8,7 @@ export async function GET() {
   const rows = await db.payment.findMany({ orderBy: { createdAt: "desc" }, include: { user: true } });
   const csv = toCsv([
     ["Created", "Paid at", "Member", "Email", "Type", "Description", "Amount (INR)", "Status", "Order ID", "Payment ID", "Note"],
-    ...rows.map((p) => [p.createdAt.toISOString(), p.paidAt?.toISOString(), p.user?.name, p.user?.email, p.kind, p.description, p.amountPaise / 100, p.status, p.razorpayOrderId, p.razorpayPaymentId, p.note]),
+    ...rows.map((p) => [p.createdAt.toISOString(), p.paidAt?.toISOString(), p.user?.name, p.user?.email, p.kind, p.description, p.amountPaise / 100, p.status, p.gatewayOrderId, p.gatewayPaymentId, p.note]),
   ]);
   return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="payments-${new Date().toISOString().slice(0, 10)}.csv"` } });
 }

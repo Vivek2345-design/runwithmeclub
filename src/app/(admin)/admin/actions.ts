@@ -7,6 +7,8 @@ import { generateTempPassword, hashPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { promoteWaitlistIds } from "@/lib/events";
 import { announceEvent } from "@/lib/announce";
+import { settlePhonepe } from "@/lib/payments";
+import { paymentEmail } from "@/lib/receipts";
 import { eventEmail } from "@/lib/notify";
 import { parseIstInput, slugify } from "@/lib/format";
 import { safeHttpUrl } from "@/lib/url";
@@ -310,4 +312,17 @@ export async function cancelEntryAsStaff(entryId: string) {
   await requireStaff();
   const x = await db.eventEntry.update({ where: { id: entryId }, data: { status: "CANCELLED" } });
   revalidatePath(`/admin/events/${x.eventId}`);
+}
+
+export async function recheckPayment(orderId: string) {
+  await requireStaff();
+  try {
+    const r = await settlePhonepe(orderId);
+    if ((r.result === "paid" || r.result === "needs_refund") && r.paymentRowId) void paymentEmail(r.paymentRowId);
+  } catch (e) {
+    console.error("[payments] status check failed", e);
+    redirect("/admin/payments?error=error");
+  }
+  revalidatePath("/admin/payments");
+  redirect("/admin/payments?ok=payment_checked");
 }

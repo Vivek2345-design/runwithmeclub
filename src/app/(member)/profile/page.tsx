@@ -39,7 +39,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <section className="card mb-6">
           <h2 className="mb-3 font-bold">Payments</h2>
           <ul className="divide-y divide-line text-sm">{payments.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{p.description} <span className="text-muted">&middot; {fmtDate(p.paidAt ?? p.createdAt)} &middot; {p.razorpayPaymentId}</span></span><span className="font-semibold">{inr(p.amountPaise / 100)}{p.status === "REFUNDED" && <span className="badge badge-warn ml-2">Refunded</span>}</span></li>
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{p.description} <span className="text-muted">&middot; {fmtDate(p.paidAt ?? p.createdAt)} &middot; {p.gatewayPaymentId}</span></span><span className="font-semibold">{inr(p.amountPaise / 100)}{p.status === "REFUNDED" && <span className="badge badge-warn ml-2">Refunded</span>}</span></li>
           ))}</ul>
         </section>
       )}

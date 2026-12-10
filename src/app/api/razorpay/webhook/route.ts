@@ -26,11 +26,11 @@ export async function POST(req: Request) {
       if ((r.result === "paid" || r.result === "needs_refund") && r.paymentRowId) void paymentEmail(r.paymentRowId);
     } else if (body.event === "payment.failed" && pay?.order_id) {
       // A later successful attempt on the same order still goes through.
-      await db.payment.updateMany({ where: { razorpayOrderId: pay.order_id, status: "CREATED" }, data: { status: "FAILED" } });
+      await db.payment.updateMany({ where: { gatewayOrderId: pay.order_id, status: "CREATED" }, data: { status: "FAILED" } });
     } else if (body.event === "refund.processed" && body.payload?.refund?.entity) {
       const { payment_id, amount } = body.payload.refund.entity;
       // Only a full refund changes the status; partial refunds are visible in the Razorpay dashboard.
-      await db.payment.updateMany({ where: { razorpayPaymentId: payment_id, status: "PAID", amountPaise: { lte: amount } }, data: { status: "REFUNDED" } });
+      await db.payment.updateMany({ where: { gatewayPaymentId: payment_id, status: "PAID", amountPaise: { lte: amount } }, data: { status: "REFUNDED" } });
     }
   } catch (e) {
     console.error("[payments] webhook failed", e);

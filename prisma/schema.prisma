@@ -260,8 +260,10 @@ model Payment {
   description       String
   amountPaise       Int
   status            String    @default("CREATED")
-  razorpayOrderId   String    @unique
-  razorpayPaymentId String?   @unique
+  // Which gateway took the payment: RAZORPAY | PHONEPE. The two id columns keep their original database names.
+  gateway           String    @default("RAZORPAY")
+  gatewayOrderId    String    @unique @map("razorpayOrderId")
+  gatewayPaymentId  String?   @unique @map("razorpayPaymentId")
   // Set when money was taken but the purchase could not be delivered (e.g. event filled up), so staff can refund it
   note              String?
   createdAt         DateTime  @default(now())

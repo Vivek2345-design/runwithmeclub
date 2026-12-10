@@ -123,6 +123,17 @@ To turn it off, set `REQUIRE_STRAVA` to `false` in Railway.
 
 Signup asks for name, email, password, date of birth (minimum age 16), contact number, T-shirt size, complete address, city, state and pincode. Members can edit everything except date of birth in Profile; admins see all of it in Members and in the CSV exports (the event attendee CSV includes T-shirt size for kit planning). Accounts created before this change have these fields blank until the member fills them in.
 
+## Online payments with PhonePe
+
+PhonePe is used as soon as `PHONEPE_CLIENT_ID` and `PHONEPE_CLIENT_SECRET` are set (it takes priority over Razorpay). The payer goes to PhonePe's page and comes back to the site.
+
+1. Get **Payment Gateway** (not just a shop QR code) activated on your PhonePe Business account, with `runwithme.club` as the website. Copy the Client ID, Client Secret and Client Version from its developer settings.
+2. In Railway set `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION`, and `PHONEPE_ENV`: `sandbox` with test credentials, `production` with live ones. Never paste keys into chat or commit them.
+3. In the PhonePe dashboard add a webhook: URL `https://runwithme.club/api/phonepe/webhook`, authentication **SHA (username and password)**, events `checkout.order.completed`, `checkout.order.failed`, `pg.refund.completed`, `pg.refund.failed`. Put the same username and password in Railway as `PHONEPE_WEBHOOK_USERNAME` and `PHONEPE_WEBHOOK_PASSWORD`.
+4. Pay for something yourself, check Admin -> Payments, then refund it from PhonePe and check it shows as Refunded.
+
+The site never trusts a webhook or the return redirect on its own: it asks PhonePe for the order status before marking anything paid. If a payment looks stuck, use **Check status** in Admin -> Payments.
+
 ## Online payments with Razorpay
 
 Payments are **off** until `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. Once on: events with a fee (and no external registration link) must be paid before registering, and members can buy a Member or Performance month on the Membership page.
