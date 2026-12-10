@@ -1,0 +1,54 @@
+import { Download } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { EmptyState, PageHeader, StatCard } from "@/components/ui";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { fmtDateTime, inr } from "@/lib/format";
+import { currentMonthRange } from "@/lib/queries";
+import { requireStaff } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Payments" };
+export const dynamic = "force-dynamic";
+
+const TONE: Record<string, string> = { PAID: "badge-good", CREATED: "", FAILED: "badge-bad", REFUNDED: "badge-warn" };
+const LABEL: Record<string, string> = { PAID: "Paid", CREATED: "Not completed", FAILED: "Failed", REFUNDED: "Refunded" };
+
+export default async function PaymentsPage() {
+  await requireStaff();
+  const { start, end } = currentMonthRange();
+  const [rows, month, all, attention] = await Promise.all([
+    db.payment.findMany({ orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { id: true, name: true, email: true } } } }),
+    db.payment.aggregate({ where: { status: "PAID", paidAt: { gte: start, lt: end } }, _sum: { amountPaise: true }, _count: true }),
+    db.payment.aggregate({ where: { status: "PAID" }, _sum: { amountPaise: true }, _count: true }),
+    db.payment.count({ where: { status: "PAID", note: { not: null } } }),
+  ]);
+  return (
+    <>
+      <PageHeader title="Payments" description="Event fees and memberships paid online through Razorpay. Issue refunds from the Razorpay dashboard; they show here automatically." actions={<a href="/admin/payments/export" className="btn btn-sm"><Download size={16} /> Export CSV</a>} />
+      {!env.paymentsEnabled && <p className="mb-5 rounded-xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">Online payment is switched off. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to turn it on.</p>}
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <StatCard label="This month" value={inr(Math.round((month._sum.amountPaise ?? 0) / 100))} hint={`${month._count} payments`} tone="good" />
+        <StatCard label="All time" value={inr(Math.round((all._sum.amountPaise ?? 0) / 100))} hint={`${all._count} payments`} />
+        <StatCard label="Need a refund" value={attention} hint="Paid but not delivered" tone={attention ? "warn" : "teal"} />
+      </div>
+      {rows.length === 0 ? <EmptyState title="No payments yet" /> : (
+        <div className="card overflow-x-auto !p-2 sm:!p-3">
+          <table className="table">
+            <thead><tr><th>Date</th><th>Member</th><th>For</th><th className="text-right">Amount</th><th>Status</th><th>Razorpay ID</th></tr></thead>
+            <tbody>{rows.map((p) => (
+              <tr key={p.id}>
+                <td className="whitespace-nowrap text-muted">{fmtDateTime(p.createdAt)}</td>
+                <td>{p.user ? <Link href={`/admin/members/${p.user.id}`} className="font-medium hover:text-brand">{p.user.name}</Link> : <span className="text-muted">Deleted account</span>}</td>
+                <td>{p.description}{p.note && <div className="text-xs text-warn">{p.note}</div>}</td>
+                <td className="text-right tabular-nums">{inr(p.amountPaise / 100)}</td>
+                <td><span className={`badge ${TONE[p.status] ?? ""}`}>{LABEL[p.status] ?? p.status}</span></td>
+                <td className="font-mono text-xs text-muted">{p.razorpayPaymentId ?? p.razorpayOrderId}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

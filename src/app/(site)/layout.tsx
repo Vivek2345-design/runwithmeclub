@@ -57,7 +57,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </div>
           <FooterCol title="Club" links={[["/about", "About us"], ["/events", "Events"], ["/programs", "Training programs"], ["/leaderboard", "Leaderboard"], ["/news", "News"]]} />
           <FooterCol title="Members" links={[["/join", "Membership"], ["/signup", "Join the club"], ["/login", "Log in"], ["/faq", "FAQ"]]} />
-          <FooterCol title="Legal & help" links={[["/contact", "Contact us"], ["/privacy", "Privacy policy"], ["/terms", "Terms of use"], ["/conduct", "Code of conduct"]]} />
+          <FooterCol title="Legal & help" links={[["/contact", "Contact us"], ["/privacy", "Privacy policy"], ["/terms", "Terms of use"], ["/refunds", "Refund policy"], ["/conduct", "Code of conduct"]]} />
         </div>
         <div className="border-t border-line">
           <div className="container-x flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-muted">

@@ -59,6 +59,7 @@ model User {
   events        Event[]
   resetTokens   PasswordResetToken[]
   campaigns     EmailCampaign[]
+  payments      Payment[]
 }
 
 model Group {
@@ -235,4 +236,27 @@ model EmailCampaign {
 
   @@index([createdAt])
   @@index([kind, refId])
+}
+
+// A Razorpay order and its outcome. Rows are kept (userId set to null) if the member deletes their account, for accounting.
+// kind: EVENT | MEMBERSHIP     status: CREATED | PAID | FAILED | REFUNDED
+model Payment {
+  id                String    @id @default(cuid())
+  userId            String?
+  user              User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind              String
+  eventId           String?
+  plan              String?
+  description       String
+  amountPaise       Int
+  status            String    @default("CREATED")
+  razorpayOrderId   String    @unique
+  razorpayPaymentId String?   @unique
+  // Set when money was taken but the purchase could not be delivered (e.g. event filled up), so staff can refund it
+  note              String?
+  createdAt         DateTime  @default(now())
+  paidAt            DateTime?
+
+  @@index([userId, eventId])
+  @@index([status, createdAt])
 }

@@ -21,6 +21,7 @@ export default function TermsPage() {
       <h2>Community conduct</h2>
       <p>Everyone must follow our Code of Conduct. We may suspend or remove accounts that break it.</p>
       <h2>Memberships and fees</h2>
+      <p>Online payments are processed by Razorpay. Refunds follow our <a href="/refunds">refund and cancellation policy</a>.</p>
       <p>Paid memberships and event fees are as described when you sign up and are handled by the club team. Contact us to change or cancel.</p>
       <h2>Content you provide</h2>
       <p>You keep ownership of the data you add. You allow us to use it to provide the service described in our Privacy Policy.</p>

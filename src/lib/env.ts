@@ -34,6 +34,19 @@ export const env = {
   get emailFrom() {
     return process.env.EMAIL_FROM ?? "RunWithMeClub <connect@runwithme.club>";
   },
+  get razorpayKeyId() {
+    return process.env.RAZORPAY_KEY_ID ?? "";
+  },
+  get razorpayKeySecret() {
+    return process.env.RAZORPAY_KEY_SECRET ?? "";
+  },
+  get razorpayWebhookSecret() {
+    return process.env.RAZORPAY_WEBHOOK_SECRET ?? "";
+  },
+  /** Online payment is switched on only when both API keys are set; otherwise the site behaves as before. */
+  get paymentsEnabled() {
+    return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+  },
   get stravaConfigured() {
     return Boolean(process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET);
   },

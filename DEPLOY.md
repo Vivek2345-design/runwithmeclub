@@ -123,6 +123,18 @@ To turn it off, set `REQUIRE_STRAVA` to `false` in Railway.
 
 Signup asks for name, email, password, date of birth (minimum age 16), contact number, T-shirt size, complete address, city, state and pincode. Members can edit everything except date of birth in Profile; admins see all of it in Members and in the CSV exports (the event attendee CSV includes T-shirt size for kit planning). Accounts created before this change have these fields blank until the member fills them in.
 
+## Online payments with Razorpay
+
+Payments are **off** until `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. Once on: events with a fee (and no external registration link) must be paid before registering, and members can buy a Member or Performance month on the Membership page.
+
+1. Create a Razorpay account at razorpay.com. You can use **Test mode** immediately; live mode needs KYC and a website review (they check the Contact, Terms, Privacy and Refund pages).
+2. Edit `/refunds` (`src/app/(site)/refunds/page.tsx`) so it states your real rules. The figures there are placeholders. Check the plan prices in `src/lib/brand.ts` too.
+3. Razorpay Dashboard -> Account & Settings -> API Keys: generate **test** keys and put them in Railway as `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. Never paste them into chat or commit them.
+4. Dashboard -> Webhooks -> Add: URL `https://runwithme.club/api/razorpay/webhook`, a long random secret (also set it as `RAZORPAY_WEBHOOK_SECRET`), events `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`. Without the webhook, a member who closes the window right after paying may not be registered.
+5. Test a paid event with Razorpay's test cards/UPI from their documentation, check Admin -> Payments, then switch to live keys and add the webhook again in live mode.
+
+Notes: memberships are one-off monthly payments (no auto-renewal), and a lapsed date does not downgrade the plan automatically (watch "Memberships expiring soon" in the admin overview). Cancelling a paid registration does not refund automatically; refund from the Razorpay dashboard. Payments marked "Need a refund" are ones where money arrived but the place was gone.
+
 ## Costs (approximate, check current pricing)
 
 - Railway Hobby: about US$5/month plan, with usage for the app + Postgres typically landing around US$5-10/month at club scale.

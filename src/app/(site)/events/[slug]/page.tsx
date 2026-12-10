@@ -4,9 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, Flash } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
+import { PayButton } from "@/components/PayButton";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { EVENT_TYPES, fmtDateLong, fmtTime, inr, publicName } from "@/lib/format";
+import { hasPaidForEvent } from "@/lib/payments";
 import { getUser } from "@/lib/session";
 import { cancelRsvp, rsvp } from "../actions";
 
@@ -37,6 +39,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const full = e.capacity !== null && going.length >= e.capacity;
   const past = e.startsAt.getTime() < Date.now();
   const open = e.status === "PUBLISHED" && !past;
+  // With online payment on, a paid event needs a payment first (unless this member already paid and later cancelled).
+  const needsPayment = env.paymentsEnabled && e.priceInr > 0 && !(user && (await hasPaidForEvent(user.id, e.id)));
   const t = EVENT_TYPES[e.type] ?? EVENT_TYPES.GROUP_RUN;
 
   const jsonLd = {
@@ -121,7 +125,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                     <form action={cancelRsvp.bind(null, e.id, "event")}><SubmitButton className="btn w-full">Cancel my spot</SubmitButton></form>
                   </div>
                 ) : (
-                  <form action={rsvp.bind(null, e.id, "event")}><SubmitButton className="btn btn-primary w-full" pendingText="Registering\u2026">{full ? "Join the waitlist" : "Register now"}</SubmitButton></form>
+                  needsPayment ? (
+                    full ? <p className="rounded-xl bg-warn/10 px-3 py-2 text-center text-sm font-semibold text-warn">This event is full</p>
+                    : <PayButton purchase={{ kind: "EVENT", eventId: e.id }} label={`Pay ${inr(e.priceInr)} and register`} />
+                  ) : <form action={rsvp.bind(null, e.id, "event")}><SubmitButton className="btn btn-primary w-full" pendingText="Registering\u2026">{full ? "Join the waitlist" : "Register now"}</SubmitButton></form>
                 )}
               </div>
             )}

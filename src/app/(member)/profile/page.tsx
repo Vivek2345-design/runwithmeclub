@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { SubmitButton, ConfirmButton } from "@/components/client";
 import { Avatar, Badge, Field, Flash, PageHeader } from "@/components/ui";
 import { PLANS, type PlanKey } from "@/lib/brand";
+import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, inr } from "@/lib/format";
 import { STATES, TSHIRT_SIZES, ageOn } from "@/lib/member-fields";
 import { needsStravaConnection } from "@/lib/strava-gate";
 import { requireUser } from "@/lib/session";
@@ -17,6 +18,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const plan = PLANS[(user.plan as PlanKey) in PLANS ? (user.plan as PlanKey) : "FREE"];
   const stravaMsg = sp.strava;
+  const payments = await db.payment.findMany({ where: { userId: user.id, status: { in: ["PAID", "REFUNDED"] } }, orderBy: { createdAt: "desc" }, take: 20 });
   const stravaRequired = needsStravaConnection({ role: user.role, stravaId: null }, env.requireStrava);
 
   return (
@@ -33,6 +35,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
+      {payments.length > 0 && (
+        <section className="card mb-6">
+          <h2 className="mb-3 font-bold">Payments</h2>
+          <ul className="divide-y divide-line text-sm">{payments.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{p.description} <span className="text-muted">&middot; {fmtDate(p.paidAt ?? p.createdAt)} &middot; {p.razorpayPaymentId}</span></span><span className="font-semibold">{inr(p.amountPaise / 100)}{p.status === "REFUNDED" && <span className="badge badge-warn ml-2">Refunded</span>}</span></li>
+          ))}</ul>
+        </section>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card">
           <h2 className="mb-4 font-bold">Personal details</h2>

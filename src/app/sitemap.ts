@@ -9,7 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     db.event.findMany({ where: { status: { not: "DRAFT" } }, select: { slug: true, startsAt: true } }),
     db.announcement.findMany({ where: { isPublic: true }, select: { id: true, createdAt: true } }),
   ]);
-  const base = ["", "/about", "/events", "/programs", "/leaderboard", "/news", "/join", "/faq", "/contact", "/privacy", "/terms", "/conduct"];
+  const base = ["", "/about", "/events", "/programs", "/leaderboard", "/news", "/join", "/faq", "/contact", "/privacy", "/terms", "/refunds", "/conduct"];
   return [
     ...base.map((p) => ({ url: `${env.appUrl}${p}` })),
     ...events.map((e) => ({ url: `${env.appUrl}/events/${e.slug}`, lastModified: e.startsAt })),

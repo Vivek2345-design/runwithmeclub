@@ -32,7 +32,7 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <p>You can edit your profile any time and delete your account from the Profile page, which removes your profile, activities and registrations. For any other request, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
       <h2>Service providers</h2>
-      <p>We use trusted providers to run the site: Railway (hosting and database) and Resend (sending emails such as password resets and event confirmations). They process data only on our behalf to provide these services.</p>
+      <p>We use trusted providers to run the site: Railway (hosting and database), Razorpay (online payments: card, bank and UPI details are entered with Razorpay and never reach our servers; we keep the amount, date and payment reference, also after an account is deleted, for accounting) and Resend (sending emails such as password resets and event confirmations). They process data only on our behalf to provide these services.</p>
       <h2>Security</h2>
       <p>Passwords are hashed, Strava tokens are encrypted, and access to member data is limited to club staff. No system is perfectly secure, so please use a strong, unique password.</p>
     </Legal>

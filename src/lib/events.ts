@@ -4,7 +4,11 @@ export type RsvpResult = "going" | "waitlist" | "closed" | "not_found";
 
 /** Registers a member, or waitlists them when the event is full. Safe to call twice. */
 export async function register(eventId: string, userId: string): Promise<RsvpResult> {
-  return db.$transaction(async (tx) => {
+  return db.$transaction((tx) => registerWith(tx, eventId, userId));
+}
+
+/** The same rules, inside a caller's transaction (used when a payment and the registration must succeed together). */
+export async function registerWith(tx: Tx, eventId: string, userId: string): Promise<RsvpResult> {
     const event = await tx.event.findUnique({ where: { id: eventId } });
     if (!event) return "not_found";
     if (event.status !== "PUBLISHED" || event.startsAt.getTime() < Date.now()) return "closed";
@@ -20,7 +24,6 @@ export async function register(eventId: string, userId: string): Promise<RsvpRes
       update: { status, checkedInAt: null, createdAt: new Date() },
     });
     return status === "GOING" ? "going" : "waitlist";
-  });
 }
 
 /** Cancels a registration and, if that freed a place, promotes the earliest waitlisted member. Returns the promoted user ids. */
