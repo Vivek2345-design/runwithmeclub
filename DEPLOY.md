@@ -147,3 +147,7 @@ Notes: memberships are one-off monthly payments (no auto-renewal), and a lapsed 
 - Email addresses are not verified at signup (a password-reset email still only reaches the real owner).
 - There is no online payment yet; memberships and event fees are recorded by admins. Razorpay is the natural next step.
 - Event reminder emails (for example "tomorrow's run") need a scheduled job; registration and waitlist emails already work.
+
+## Open registration events (no account needed)
+
+In Create/Edit Event, tick **Open registration** to show a short public form (name, email, mobile, gender, emergency contact), with an optional close date, paid add-on (e.g. breakfast), waiver and map link. Capacity limits the number of registrations. Each person gets a private confirmation link by email, where they can pay for the add-on (needs Razorpay) or cancel. Admins see the list on the event page, can mark add-ons paid by hand (cash/UPI at the venue) and export CSV. Cancelling doesn't refund automatically.

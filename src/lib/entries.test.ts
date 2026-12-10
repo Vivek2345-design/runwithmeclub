@@ -1,0 +1,91 @@
+import { createHmac } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { setupTestSchema } from "../test/pg";
+
+process.env.SESSION_SECRET = "test-secret-for-unit-tests-only";
+process.env.RAZORPAY_KEY_ID = "rzp_test_key";
+process.env.RAZORPAY_KEY_SECRET = "key-secret";
+
+let db: typeof import("./db").db;
+let en: typeof import("./entries");
+let pay: typeof import("./payments");
+let draft: Awaited<ReturnType<typeof import("./db").db.event.findUnique>>;
+
+beforeAll(async () => {
+  setupTestSchema();
+  ({ db } = await import("./db"));
+  en = await import("./entries");
+  pay = await import("./payments");
+  draft = await db.event.findUnique({ where: { id: "evt_pagdandi_2026" } });
+});
+afterAll(async () => db.$disconnect());
+
+let eventId = "";
+const person = (email = "a@x.com") => ({ name: "Asha Rao", email, phone: "+919876543210", gender: "Female" as const, emergencyName: "Ravi Rao", emergencyPhone: "9876500000", addon: true, waiverAccepted: true });
+
+async function newEvent(over: Record<string, unknown> = {}) {
+  await db.payment.deleteMany();
+  await db.event.deleteMany();
+  eventId = (await db.event.create({ data: { slug: "trail", title: "Trail", description: "d".repeat(10), location: "L", startsAt: new Date(Date.now() + 10 * 86400000), openForm: true, addonLabel: "Breakfast", addonPriceInr: 300, waiver: "I am fit.", ...over } })).id;
+}
+beforeEach(() => newEvent());
+
+describe("the Pagdandi draft added by the migration", () => {
+  it("is a draft on Sunday 27 December 2026 with the free form, ₹300 breakfast and close date", () => {
+    expect(draft).toMatchObject({ status: "DRAFT", openForm: true, priceInr: 0, addonPriceInr: 300, capacity: null });
+    expect(draft!.startsAt.toISOString()).toBe("2026-12-27T00:30:00.000Z");
+    expect(draft!.registrationClosesAt!.toISOString()).toBe("2026-12-21T18:29:59.000Z");
+    expect(draft!.description).toContain("पगडंडी");
+    expect(draft!.waiver).toContain("physically fit");
+  });
+});
+
+describe("entrySchema", () => {
+  it("requires every listed detail and tidies phone numbers", () => {
+    expect(en.entrySchema.safeParse({}).success).toBe(false);
+    const ok = en.entrySchema.parse({ ...person(" A@X.com "), phone: "+91 98765 43210" });
+    expect(ok).toMatchObject({ email: "a@x.com", phone: "+919876543210" });
+    expect(en.entrySchema.safeParse({ ...person(), gender: "x" }).success).toBe(false);
+    expect(en.entrySchema.safeParse({ ...person(), emergencyPhone: "12" }).success).toBe(false);
+  });
+});
+
+describe("registerEntry", () => {
+  it("registers without an account, once per email", async () => {
+    expect((await en.registerEntry(eventId, person())).result).toBe("ok");
+    expect((await en.registerEntry(eventId, person())).result).toBe("duplicate");
+    expect(await db.eventEntry.count()).toBe(1);
+  });
+  it("needs the waiver", async () => {
+    expect((await en.registerEntry(eventId, { ...person(), waiverAccepted: false })).result).toBe("waiver");
+  });
+  it("closes after the close date, for drafts and when the form is off", async () => {
+    for (const over of [{ registrationClosesAt: new Date(Date.now() - 1000) }, { status: "DRAFT" }, { openForm: false }]) {
+      await newEvent(over);
+      expect((await en.registerEntry(eventId, person())).result).toBe("closed");
+    }
+  });
+  it("never goes over the slots, even when people register at the same moment", async () => {
+    await newEvent({ capacity: 2 });
+    const results = await Promise.all([1, 2, 3, 4].map((i) => en.registerEntry(eventId, person(`p${i}@x.com`))));
+    expect(results.filter((r) => r.result === "ok")).toHaveLength(2);
+    expect(results.filter((r) => r.result === "full")).toHaveLength(2);
+  });
+});
+
+describe("breakfast payment", () => {
+  it("marks it paid only after a genuine payment of the right amount", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).endsWith("/orders") ? Response.json({ id: "order_a" }) : Response.json({ id: "pay_a", order_id: "order_a", amount: 30000, status: "captured" }));
+    const r = await en.registerEntry(eventId, person());
+    if (r.result !== "ok") throw new Error(r.result);
+    expect(await pay.startAddonPayment(r.token)).toMatchObject({ amount: 30000 });
+    const sig = createHmac("sha256", "key-secret").update("order_a|pay_a").digest("hex");
+    expect((await pay.confirmAddonCheckout("x".repeat(32), "order_a", "pay_a", sig)).result).toBe("unknown_order");
+    expect((await pay.confirmAddonCheckout(r.token, "order_a", "pay_a", "forged")).result).toBe("bad_signature");
+    expect((await db.eventEntry.findFirstOrThrow()).addonPaid).toBe(false);
+    expect((await pay.confirmAddonCheckout(r.token, "order_a", "pay_a", sig)).result).toBe("paid");
+    expect((await db.eventEntry.findFirstOrThrow()).addonPaid).toBe(true);
+    expect(await pay.startAddonPayment(r.token)).toHaveProperty("error");
+  });
+});

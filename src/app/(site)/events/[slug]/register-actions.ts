@@ -1,0 +1,50 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { rateLimited } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { entryEmail, entrySchema, registerEntry } from "@/lib/entries";
+
+export type RegisterState = { errors: Record<string, string>; values: Record<string, string> } | null;
+
+const KEEP = ["name", "email", "phone", "gender", "emergencyName", "emergencyPhone", "addon", "waiver"];
+
+export async function registerForEvent(eventId: string, _prev: RegisterState, formData: FormData): Promise<RegisterState> {
+  const raw = Object.fromEntries(formData) as Record<string, string>;
+  const values = Object.fromEntries(KEEP.map((k) => [k, String(raw[k] ?? "")]));
+  const fail = (errors: Record<string, string>) => ({ errors, values });
+  if (raw.website) return fail({ _form: "Something went wrong." }); // honeypot
+
+  const parsed = entrySchema.safeParse(raw);
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const i of parsed.error.issues) errors[String(i.path[0])] ??= i.message;
+    return fail(errors);
+  }
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  if (rateLimited(`entry:${ip}`, 15, 60 * 60 * 1000)) return fail({ _form: "Too many registrations from this connection. Please try again later." });
+
+  const r = await registerEntry(eventId, { ...parsed.data, addon: raw.addon === "yes", waiverAccepted: raw.waiver === "on" });
+  if (r.result === "waiver") return fail({ waiver: "Please accept the waiver to register." });
+  if (r.result === "full") return fail({ _form: "Sorry, all slots are filled." });
+  if (r.result === "closed") return fail({ _form: "Registration for this event is closed." });
+  if (r.result === "duplicate") {
+    // Never show someone else's registration: send the private link to the address on file instead.
+    if (r.id && !rateLimited(`entrymail:${r.id}`, 2, 60 * 60 * 1000)) void entryEmail(r.id);
+    return fail({ email: "This email is already registered. We've emailed your registration link to it." });
+  }
+  if (r.result !== "ok") return fail({ _form: "Something went wrong." });
+
+  void entryEmail(r.id);
+  const e = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { slug: true } });
+  redirect(`/events/${e.slug}/registered/${r.token}?ok=registered`);
+}
+
+export async function cancelEntry(token: string) {
+  const x = await db.eventEntry.findUnique({ where: { token }, include: { event: { select: { slug: true, startsAt: true } } } });
+  if (!x) redirect("/events");
+  if (x.event.startsAt > new Date()) await db.eventEntry.update({ where: { id: x.id }, data: { status: "CANCELLED" } });
+  redirect(`/events/${x.event.slug}/registered/${token}?ok=entry_cancelled`);
+}

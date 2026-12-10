@@ -86,6 +86,11 @@ const eventSchema = z.object({
   capacity: optNum(1, 100000),
   priceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(1000000)),
   registrationUrl: z.string().trim().max(500).optional(),
+  registrationClosesAt: z.string().optional(),
+  addonLabel: optText(120),
+  addonPriceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(100000)),
+  waiver: optText(3000),
+  mapUrl: z.string().trim().max(500).optional(),
   hue: z.preprocess((v) => Number(v), z.number().int().min(0).max(360)),
   description: z.string().trim().min(10).max(5000),
 });
@@ -99,7 +104,12 @@ function parseEvent(formData: FormData) {
   // A pasted link must be a real http(s) address; anything else (javascript:, data:, a typo) is rejected, not saved.
   const registrationUrl = p.data.registrationUrl ? safeHttpUrl(p.data.registrationUrl) : null;
   if (p.data.registrationUrl && !registrationUrl) return null;
-  return { ...p.data, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
+  const mapUrl = p.data.mapUrl ? safeHttpUrl(p.data.mapUrl) : null;
+  if (p.data.mapUrl && !mapUrl) return null;
+  const registrationClosesAt = p.data.registrationClosesAt ? parseIstInput(p.data.registrationClosesAt) : null;
+  if (p.data.registrationClosesAt && !registrationClosesAt) return null;
+  const openForm = formData.get("openForm") === "on";
+  return { ...p.data, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
 }
 
 export async function createEvent(formData: FormData) {
@@ -286,4 +296,18 @@ export async function deleteMessage(id: string) {
   await requireStaff();
   await db.contactMessage.delete({ where: { id } });
   revalidatePath("/admin", "layout");
+}
+
+export async function toggleAddonPaid(entryId: string) {
+  await requireStaff();
+  const x = await db.eventEntry.findUnique({ where: { id: entryId } });
+  if (!x) return;
+  await db.eventEntry.update({ where: { id: x.id }, data: { addonPaid: !x.addonPaid, addon: x.addon || !x.addonPaid } });
+  revalidatePath(`/admin/events/${x.eventId}`);
+}
+
+export async function cancelEntryAsStaff(entryId: string) {
+  await requireStaff();
+  const x = await db.eventEntry.update({ where: { id: entryId }, data: { status: "CANCELLED" } });
+  revalidatePath(`/admin/events/${x.eventId}`);
 }

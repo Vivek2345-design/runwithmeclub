@@ -116,6 +116,14 @@ model Event {
   registrationUrl String?
   // Set once, when members were emailed / shown the popup; guarantees one announcement per event
   notifiedAt    DateTime?
+  // Open registration: anyone can sign up with a short form, no account needed
+  openForm             Boolean   @default(false)
+  registrationClosesAt DateTime?
+  addonLabel           String?
+  addonPriceInr        Int       @default(0)
+  waiver               String?
+  mapUrl               String?
+  entries              EventEntry[]
   hue           Int      @default(18)
   createdById   String?
   createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -246,6 +254,8 @@ model Payment {
   user              User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
   kind              String
   eventId           String?
+  // Set for a paid add-on bought through an open registration form (kind ADDON)
+  entryId           String?
   plan              String?
   description       String
   amountPaise       Int
@@ -259,4 +269,26 @@ model Payment {
 
   @@index([userId, eventId])
   @@index([status, createdAt])
+}
+
+// A sign-up through an event's open form. token is the unguessable key to the member's own confirmation page.
+// status: CONFIRMED | CANCELLED
+model EventEntry {
+  id               String   @id @default(cuid())
+  eventId          String
+  event            Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  token            String   @unique
+  name             String
+  email            String
+  phone            String
+  gender           String
+  emergencyName    String
+  emergencyPhone   String
+  addon            Boolean  @default(false)
+  addonPaid        Boolean  @default(false)
+  waiverAcceptedAt DateTime?
+  status           String   @default("CONFIRMED")
+  createdAt        DateTime @default(now())
+
+  @@unique([eventId, email])
 }

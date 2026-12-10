@@ -27,6 +27,17 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
       <Field label="Registration link (optional)" htmlFor="registrationUrl" hint="Where the Register now button should go, for example a Google Form or payment page. Leave blank to use the club&rsquo;s own registration.">
         <input id="registrationUrl" name="registrationUrl" type="text" inputMode="url" className="input" maxLength={500} placeholder="https://forms.gle/..." defaultValue={e?.registrationUrl ?? ""} />
       </Field>
+      <fieldset className="space-y-3 rounded-xl border border-line p-4">
+        <legend className="px-1 text-sm font-bold">Registration form</legend>
+        <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="openForm" defaultChecked={e?.openForm} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" /><span><b>Open registration (no account needed)</b><br /><span className="text-muted">Collects name, email, mobile, gender and emergency contact on the event page. The fee field above is not used.</span></span></label>
+        <Field label="Registrations close (IST)" htmlFor="registrationClosesAt"><input id="registrationClosesAt" name="registrationClosesAt" type="datetime-local" className="input" defaultValue={e?.registrationClosesAt ? toIstInput(e.registrationClosesAt) : ""} /></Field>
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+          <Field label="Paid add-on (optional)" htmlFor="addonLabel"><input id="addonLabel" name="addonLabel" className="input" maxLength={120} placeholder="Breakfast" defaultValue={e?.addonLabel ?? ""} /></Field>
+          <Field label="Add-on price (₹)" htmlFor="addonPriceInr"><input id="addonPriceInr" name="addonPriceInr" type="number" min="0" className="input" defaultValue={e?.addonPriceInr ?? 0} /></Field>
+        </div>
+        <Field label="Waiver participants must accept (optional)" htmlFor="waiver"><textarea id="waiver" name="waiver" className="input" rows={4} maxLength={3000} defaultValue={e?.waiver ?? ""} /></Field>
+      </fieldset>
+      <Field label="Google Maps link (optional)" htmlFor="mapUrl"><input id="mapUrl" name="mapUrl" inputMode="url" className="input" maxLength={500} defaultValue={e?.mapUrl ?? ""} /></Field>
       <Field label="Description" htmlFor="description"><textarea id="description" name="description" className="input" rows={6} required minLength={10} maxLength={5000} defaultValue={e?.description} placeholder="What to expect, pace, what to bring…" /></Field>
       {e?.notifiedAt ? (
         <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-muted">Members were notified about this event on {fmtDate(e.notifiedAt)}. Announcements are sent once per event.</p>

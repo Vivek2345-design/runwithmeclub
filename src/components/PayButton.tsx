@@ -23,7 +23,7 @@ function loadCheckout(): Promise<boolean> {
 }
 
 /** Opens Razorpay's secure checkout window. Card and UPI details go to Razorpay and never touch this site. */
-export function PayButton({ purchase, label, className = "btn btn-primary w-full" }: { purchase: { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" }; label: string; className?: string }) {
+export function PayButton({ purchase, label, className = "btn btn-primary w-full" }: { purchase: { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" } | { kind: "ADDON"; token: string }; label: string; className?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +47,7 @@ export function PayButton({ purchase, label, className = "btn btn-primary w-full
         theme: { color: "#f2541b" },
         modal: { ondismiss: () => setBusy(false) },
         handler: async (r: RazorpayResponse) => {
-          const done = await confirmPayment({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature });
+          const done = await confirmPayment({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature, token: purchase.kind === "ADDON" ? purchase.token : undefined });
           if ("error" in done) return fail(done.error);
           router.push(done.redirectTo);
           router.refresh();

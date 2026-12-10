@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ConfirmButton } from "@/components/client";
+import { PayButton } from "@/components/PayButton";
+import { Flash } from "@/components/ui";
+import { db } from "@/lib/db";
+import { env } from "@/lib/env";
+import { fmtDateLong, fmtTime, inr } from "@/lib/format";
+import { cancelEntry } from "../../register-actions";
+
+export const metadata: Metadata = { title: "Your registration", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const dynamic = "force-dynamic";
+
+export default async function RegisteredPage({ params, searchParams }: { params: Promise<{ slug: string; token: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const { slug, token } = await params;
+  const sp = await searchParams;
+  const x = await db.eventEntry.findUnique({ where: { token }, include: { event: true } });
+  if (!x || x.event.slug !== slug) notFound();
+  const e = x.event;
+  const cancelled = x.status !== "CONFIRMED";
+  const canPay = !cancelled && e.addonLabel && !x.addonPaid && env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date();
+
+  return (
+    <div className="container-x max-w-xl py-12">
+      <Flash ok={sp.ok} error={sp.error} />
+      <div className="card">
+        <p className="eyebrow">{cancelled ? "Cancelled" : "You're registered"}</p>
+        <h1 className="mt-1 text-2xl font-extrabold">{e.title}</h1>
+        <p className="mt-2 text-sm text-muted">{fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)} IST<br />{e.location}</p>
+        {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand">Open in Google Maps</a>}
+        <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
+          {([["Name", x.name], ["Email", x.email], ["Mobile", x.phone], ["Emergency contact", `${x.emergencyName}, ${x.emergencyPhone}`]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
+        </dl>
+        {e.addonLabel && !cancelled && (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="mb-2 text-sm"><b>{e.addonLabel}:</b> {x.addonPaid ? "paid ✓" : `${inr(e.addonPriceInr)}${x.addon ? ", not paid yet" : " (optional)"}`}</p>
+            {canPay && <PayButton purchase={{ kind: "ADDON", token }} label={`Pay ${inr(e.addonPriceInr)} for breakfast`} />}
+            {!x.addonPaid && !env.paymentsEnabled && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t switched on yet. Please pay the organisers.</p>}
+          </div>
+        )}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <Link href={`/events/${e.slug}`} className="btn">Back to event</Link>
+        {!cancelled && e.startsAt > new Date() && <form action={cancelEntry.bind(null, token)}><ConfirmButton message="Cancel your registration? A paid add-on is not refunded automatically.">Cancel registration</ConfirmButton></form>}
+      </div>
+    </div>
+  );
+}

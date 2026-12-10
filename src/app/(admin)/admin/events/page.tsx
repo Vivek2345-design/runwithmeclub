@@ -16,7 +16,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
   const events = await db.event.findMany({
     where: { startsAt: past ? { lt: new Date() } : { gte: new Date() } },
     orderBy: { startsAt: past ? "desc" : "asc" },
-    include: { registrations: { select: { status: true, checkedInAt: true } } },
+    include: { registrations: { select: { status: true, checkedInAt: true } }, _count: { select: { entries: { where: { status: "CONFIRMED" } } } } },
   });
   return (
     <>
@@ -33,7 +33,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
                   <td><Link href={`/admin/events/${e.id}`} className="font-semibold hover:text-brand">{e.title}</Link><div className="text-xs text-muted">{EVENT_TYPES[e.type]?.label} &middot; {e.location}{e.registrationUrl && <> &middot; registers on external link</>}</div></td>
                   <td className="whitespace-nowrap text-muted">{fmtDate(e.startsAt)}<br />{fmtTime(e.startsAt)}</td>
                   <td><Badge tone={e.status === "PUBLISHED" ? "badge-good" : e.status === "DRAFT" ? "badge-warn" : "badge-bad"}>{e.status === "PUBLISHED" ? "Published" : e.status === "DRAFT" ? "Draft" : "Cancelled"}</Badge></td>
-                  <td className="text-right tabular-nums">{e.registrationUrl ? "\u2013" : <>{going.length}{e.capacity ? ` / ${e.capacity}` : ""}</>}</td>
+                  <td className="text-right tabular-nums">{e.openForm ? e._count.entries : e.registrationUrl ? "\u2013" : <>{going.length}{e.capacity ? ` / ${e.capacity}` : ""}</>}</td>
                   <td className="text-right tabular-nums">{e.registrationUrl ? "\u2013" : e.registrations.filter((r) => r.status === "WAITLIST").length}</td>
                   <td className="text-right tabular-nums">{e.registrationUrl ? "\u2013" : going.filter((r) => r.checkedInAt).length}</td>
                   <td className="text-right">{inr(e.priceInr)}</td>

@@ -31,7 +31,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     db.activity.aggregate({ where: { startDate: { gte: prev.start, lt: new Date(Math.min(prev.end.getTime(), prev.start.getTime() + (now.getTime() - range.start.getTime()))) }, sportType: { in: RUN_TYPES } }, _sum: { distance: true } }),
     db.activity.groupBy({ by: ["userId"], where: { startDate: { gte: d7 } } }),
     db.activity.findMany({ where: { startDate: { gte: d84 }, sportType: { in: RUN_TYPES } }, select: { startDate: true, movingTime: true, distance: true, load: true } }),
-    db.event.findMany({ where: { status: "PUBLISHED", startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 5, include: { _count: { select: { registrations: { where: { status: "GOING" } } } } } }),
+    db.event.findMany({ where: { status: "PUBLISHED", startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 5, include: { _count: { select: { registrations: { where: { status: "GOING" } }, entries: { where: { status: "CONFIRMED" } } } } } }),
     db.contactMessage.count({ where: { status: "NEW" } }),
     db.user.findMany({ where: { status: "ACTIVE", plan: { not: "FREE" }, membershipUntil: { gte: now, lte: soon } }, orderBy: { membershipUntil: "asc" }, take: 5 }),
     db.user.groupBy({ by: ["plan"], where: { status: "ACTIVE" }, _count: true }),
@@ -65,7 +65,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Upcoming events</h2><Link href="/admin/events" className="text-sm font-semibold text-brand">Manage</Link></div>
             {upcoming.length === 0 ? <p className="text-sm text-muted">Nothing scheduled. <Link href="/admin/events/new" className="font-semibold text-brand">Create an event</Link></p> : (
               <ul className="divide-y divide-line">{upcoming.map((e) => (
-                <li key={e.id}><Link href={`/admin/events/${e.id}`} className="flex items-center justify-between gap-3 py-3 hover:opacity-80"><div className="min-w-0"><div className="truncate font-semibold">{e.title}</div><div className="text-xs text-muted">{fmtDate(e.startsAt)}</div></div>{e.registrationUrl ? <Badge>External link</Badge> : <Badge tone={e.capacity && e._count.registrations >= e.capacity ? "badge-warn" : "badge-good"}>{e._count.registrations}{e.capacity ? ` / ${e.capacity}` : ""} going</Badge>}</Link></li>
+                <li key={e.id}><Link href={`/admin/events/${e.id}`} className="flex items-center justify-between gap-3 py-3 hover:opacity-80"><div className="min-w-0"><div className="truncate font-semibold">{e.title}</div><div className="text-xs text-muted">{fmtDate(e.startsAt)}</div></div>{e.openForm ? <Badge tone="badge-good">{e._count.entries} registered</Badge> : e.registrationUrl ? <Badge>External link</Badge> : <Badge tone={e.capacity && e._count.registrations >= e.capacity ? "badge-warn" : "badge-good"}>{e._count.registrations}{e.capacity ? ` / ${e.capacity}` : ""} going</Badge>}</Link></li>
               ))}</ul>
             )}
           </section>

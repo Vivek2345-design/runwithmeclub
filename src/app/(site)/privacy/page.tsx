@@ -14,6 +14,7 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li><b>Account and contact details:</b> your name, email, an encrypted password, date of birth, contact number, complete address (city, state and pincode) and T-shirt size. You may also add a bio and an emergency contact.</li>
+        <li><b>Event registration without an account:</b> name, email, mobile number, gender and an emergency contact, used to run that event and for safety. Ask us to delete them at any time.</li>
         <li><b>Training data:</b> runs you log, upload or import, including date, distance, time, elevation and heart-rate or power summaries. If you upload a GPX file we keep only the summary, not the route points.</li>
         <li><b>Club activity:</b> event registrations and attendance, challenge results, goals and workouts assigned to you.</li>
         <li><b>Messages:</b> anything you send us through the contact form.</li>

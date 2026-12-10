@@ -39,7 +39,7 @@ export default async function PaymentsPage() {
             <tbody>{rows.map((p) => (
               <tr key={p.id}>
                 <td className="whitespace-nowrap text-muted">{fmtDateTime(p.createdAt)}</td>
-                <td>{p.user ? <Link href={`/admin/members/${p.user.id}`} className="font-medium hover:text-brand">{p.user.name}</Link> : <span className="text-muted">Deleted account</span>}</td>
+                <td>{p.user ? <Link href={`/admin/members/${p.user.id}`} className="font-medium hover:text-brand">{p.user.name}</Link> : <span className="text-muted">{p.kind === "ADDON" ? "Event registration" : "Deleted account"}</span>}</td>
                 <td>{p.description}{p.note && <div className="text-xs text-warn">{p.note}</div>}</td>
                 <td className="text-right tabular-nums">{inr(p.amountPaise / 100)}</td>
                 <td><span className={`badge ${TONE[p.status] ?? ""}`}>{LABEL[p.status] ?? p.status}</span></td>

@@ -5,6 +5,9 @@ import { notFound } from "next/navigation";
 import { Avatar, Flash } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { PayButton } from "@/components/PayButton";
+import { OpenRegistrationForm } from "@/components/OpenRegistrationForm";
+import { GENDERS, entriesOpen } from "@/lib/entries";
+import { registerForEvent } from "./register-actions";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { EVENT_TYPES, fmtDateLong, fmtTime, inr, publicName } from "@/lib/format";
@@ -42,6 +45,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   // With online payment on, a paid event needs a payment first (unless this member already paid and later cancelled).
   const needsPayment = env.paymentsEnabled && e.priceInr > 0 && !(user && (await hasPaidForEvent(user.id, e.id)));
   const t = EVENT_TYPES[e.type] ?? EVENT_TYPES.GROUP_RUN;
+  // Open registration: a form on this page, no account. Names of people signing up this way are never listed.
+  const form = e.openForm && !e.registrationUrl;
+  const taken = form ? await db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED" } }) : 0;
+  const formOpen = form && entriesOpen(e);
+  const formFull = form && e.capacity !== null && taken >= e.capacity;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -77,7 +85,18 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <p className="mt-3 whitespace-pre-line leading-7 text-muted">{e.description}</p>
 
           {/* External sign-up events are registered elsewhere, so there is no real attendee list or count. */}
-          {!e.registrationUrl && (
+          {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="btn mt-4"><MapPin size={16} /> Open in Google Maps</a>}
+          {form && (
+            <section id="register" className="card mt-10 scroll-mt-24">
+              <h2 className="mb-1 text-xl font-bold">Register for free</h2>
+              {e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
+              {formOpen && !formFull ? (
+                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={GENDERS} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled}
+                  defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
+              ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
+            </section>
+          )}
+          {!e.registrationUrl && !form && (
             <>
           <h2 className="mt-10 text-xl font-bold">Who&rsquo;s going ({going.length})</h2>
           {going.length === 0 ? (
@@ -101,7 +120,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <li className="flex gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.location}</span></li>
               {e.distanceKm ? <li className="flex gap-3"><Route size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.distanceKm} km</span></li> : null}
               <li className="flex gap-3"><IndianRupee size={18} className="mt-0.5 shrink-0 text-brand" /><span>{inr(e.priceInr)}</span></li>
-              {e.registrationUrl ? (
+              {form ? (
+                e.capacity ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.capacity} slots</span></li> : null
+              ) : e.registrationUrl ? (
                 e.capacity ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.capacity} places</span></li> : null
               ) : (
                 <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{going.length}{e.capacity ? ` of ${e.capacity}` : ""} going{waitlist.length > 0 && <span className="text-muted"> &middot; {waitlist.length} waitlisted</span>}</span></li>
@@ -115,7 +136,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 <p className="mt-2 text-center text-xs text-muted">You&rsquo;ll complete registration on another page.</p>
               </div>
             )}
-            {open && !e.registrationUrl && (
+            {formOpen && !formFull && <div className="border-t border-line pt-4"><a href="#register" className="btn btn-primary w-full">Register now</a></div>}
+            {open && !e.registrationUrl && !form && (
               <div className="border-t border-line pt-4">
                 {!user ? (
                   <Link href={`/login?next=${encodeURIComponent(`/events/${e.slug}`)}`} className="btn btn-primary w-full">Log in to register</Link>

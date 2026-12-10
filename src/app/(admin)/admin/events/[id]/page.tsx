@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmailComposer } from "@/components/EmailComposer";
+import { EntryList } from "@/components/EntryList";
 import { EventForm } from "@/components/EventForm";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { Avatar, Badge, Flash, PageHeader, StatCard } from "@/components/ui";
@@ -22,6 +23,7 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   const e = await db.event.findUnique({ where: { id }, include: { registrations: { where: { status: { in: ["GOING", "WAITLIST"] } }, orderBy: { createdAt: "asc" }, include: { user: true } } } });
   if (!e) notFound();
+  const entries = e.openForm ? await db.eventEntry.findMany({ where: { eventId: e.id }, orderBy: { createdAt: "asc" } }) : [];
   const going = e.registrations.filter((r) => r.status === "GOING");
   const wait = e.registrations.filter((r) => r.status === "WAITLIST");
   const checked = going.filter((r) => r.checkedInAt).length;
@@ -50,7 +52,9 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
       <PageHeader back={{ href: "/admin/events", label: "Events" }} title={e.title} description={fmtDateTime(e.startsAt)}
         actions={<><Badge tone={e.status === "PUBLISHED" ? "badge-good" : e.status === "DRAFT" ? "badge-warn" : "badge-bad"}>{e.status}</Badge>{e.status !== "DRAFT" && <Link href={`/events/${e.slug}`} className="btn btn-sm" target="_blank"><ExternalLink size={15} /> Public page</Link>}<a href={`/admin/events/${e.id}/export`} className="btn btn-sm"><Download size={15} /> Attendees CSV</a></>} />
       <Flash ok={sp.ok} error={sp.error} />
-      {e.registrationUrl ? (
+      {e.openForm ? (
+        <div className="mb-6"><EntryList entries={entries} addonLabel={e.addonLabel} /></div>
+      ) : e.registrationUrl ? (
         <div className="mb-6 grid gap-3 md:grid-cols-2">
           <StatCard label="Fee" value={e.priceInr ? `₹${e.priceInr}` : "Free"} tone="teal" />
           <div className="card"><div className="text-xs font-semibold uppercase tracking-wide text-muted">Registration</div><a href={e.registrationUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block break-all text-sm font-semibold text-brand hover:underline">{e.registrationUrl}</a><p className="mt-1 text-xs text-muted">Sign-ups happen on this external page, so the club doesn&rsquo;t count who&rsquo;s going.</p></div>
@@ -66,7 +70,7 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_28rem]">
         <div className="min-w-0 space-y-6">
-          {!e.registrationUrl && (<>
+          {!e.registrationUrl && !e.openForm && (<>
           <section className="card !p-2 sm:!p-4">
             <h2 className="mb-2 px-2 font-bold sm:px-0">Going ({going.length})</h2>
             {going.length === 0 ? <p className="px-2 pb-2 text-sm text-muted">No registrations yet.</p> : <div className="overflow-x-auto"><table className="table"><tbody>{going.map(row)}</tbody></table></div>}

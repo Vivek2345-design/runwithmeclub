@@ -54,6 +54,26 @@ export async function startPayment(userId: string, p: Purchase): Promise<Checkou
   }
 }
 
+/** Order for the paid add-on of an open registration. The private token identifies who is paying; no account needed. */
+export async function startAddonPayment(token: string): Promise<(Checkout & { prefill: { name: string; email: string; contact: string } }) | { error: string }> {
+  if (!env.paymentsEnabled) return { error: "Online payment isn't available right now." };
+  const x = await db.eventEntry.findUnique({ where: { token }, include: { event: true } });
+  if (!x || x.status !== "CONFIRMED" || !x.event.addonLabel || x.event.addonPriceInr <= 0) return { error: "We couldn't find that registration." };
+  if (x.addonPaid) return { error: "You've already paid for this." };
+  const closes = x.event.registrationClosesAt ?? x.event.startsAt;
+  if (x.event.status !== "PUBLISHED" || closes < new Date()) return { error: "Payments for this event are closed." };
+  const amountPaise = x.event.addonPriceInr * 100;
+  const description = `${x.event.addonLabel} - ${x.event.title}`;
+  try {
+    const order = await createOrder(amountPaise, `rwmc_${Date.now()}`, { kind: "ADDON", entryId: x.id });
+    await db.payment.create({ data: { kind: "ADDON", eventId: x.eventId, entryId: x.id, description, amountPaise, razorpayOrderId: order.id } });
+    return { keyId: env.razorpayKeyId, orderId: order.id, amount: amountPaise, description, prefill: { name: x.name, email: x.email, contact: x.phone } };
+  } catch (e) {
+    console.error("[payments] could not create add-on order", e);
+    return { error: "We couldn't start the payment. Please try again in a minute." };
+  }
+}
+
 /** One calendar month later, clamped to the month's end (31 Jan -> 28 Feb, not 3 March). */
 export function addMonth(d: Date): Date {
   const r = new Date(d);
@@ -84,7 +104,12 @@ export async function fulfilPayment(orderId: string, paymentId: string, amountPa
     if (claimed.count !== 1) return { result: "already" as const, paymentRowId: row.id };
 
     let problem: string | null = null;
-    if (!row.userId) problem = "Account was deleted before the payment completed.";
+    if (row.kind === "ADDON") {
+      const x = row.entryId ? await tx.eventEntry.findUnique({ where: { id: row.entryId } }) : null;
+      if (!x || x.status !== "CONFIRMED") problem = "Registration was cancelled before the payment completed.";
+      else if (x.addonPaid) problem = "Paid twice for the same add-on.";
+      else await tx.eventEntry.update({ where: { id: x.id }, data: { addon: true, addonPaid: true } });
+    } else if (!row.userId) problem = "Account was deleted before the payment completed.";
     else if (row.kind === "EVENT" && row.eventId) {
       const r = await registerWith(tx, row.eventId, row.userId);
       if (r !== "going") problem = r === "waitlist" ? "Event filled up before payment completed; member is on the waitlist." : "Event was no longer open when payment completed.";
@@ -104,9 +129,22 @@ export async function confirmCheckout(userId: string, orderId: string, paymentId
   if (!verifyCheckoutSignature(orderId, paymentId, signature)) return { result: "bad_signature" as const };
   const row = await db.payment.findFirst({ where: { razorpayOrderId: orderId, userId } });
   if (!row) return { result: "unknown_order" as const };
+  return settle(orderId, paymentId, row.amountPaise);
+}
+
+/** The same check for an open registration, matched to the person by their private token instead of a login. */
+export async function confirmAddonCheckout(token: string, orderId: string, paymentId: string, signature: string) {
+  if (!verifyCheckoutSignature(orderId, paymentId, signature)) return { result: "bad_signature" as const };
+  const x = await db.eventEntry.findUnique({ where: { token } });
+  const row = x ? await db.payment.findFirst({ where: { razorpayOrderId: orderId, entryId: x.id } }) : null;
+  if (!row) return { result: "unknown_order" as const };
+  return settle(orderId, paymentId, row.amountPaise);
+}
+
+async function settle(orderId: string, paymentId: string, amountPaise: number) {
   let p = await fetchPayment(paymentId);
   if (p.order_id !== orderId) return { result: "unknown_order" as const };
-  if (p.status === "authorized") p = await capturePayment(paymentId, row.amountPaise);
+  if (p.status === "authorized") p = await capturePayment(paymentId, amountPaise);
   if (p.status !== "captured") return { result: "pending" as const };
   return fulfilPayment(orderId, paymentId, p.amount);
 }
