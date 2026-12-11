@@ -57,7 +57,7 @@ export async function entryEmail(entryId: string) {
   if (!x) return false;
   const e = x.event;
   const url = `${env.appUrl}/events/${e.slug}/registered/${x.token}`;
-  const addon = !x.addon ? "" : x.addonPaid ? `\n\n${e.addonLabel}: paid.` : `\n\n${e.addonLabel}: ${inr(e.addonPriceInr)}, not paid yet.`;
+  const addon = !x.addon ? "" : x.addonPaid ? `\n\n${e.addonLabel}: paid.` : `\n\n${e.addonLabel}: ${inr(e.addonPriceInr)}, not paid yet.${!env.paymentsEnabled && e.addonPaymentLink ? `\nPay here, using the same name and mobile number: ${e.addonPaymentLink}` : ""}`;
   const body = `Hi ${x.name.split(" ")[0]},\n\nYou're registered for ${e.title}.\n\n${fmtDateLong(e.startsAt)}, ${fmtTime(e.startsAt)} IST\n${e.location}${e.mapUrl ? `\nMap: ${e.mapUrl}` : ""}${addon}\n\nUse the button below to see your registration. Keep this link private.`;
   return sendEmail(mail(x.email, `Registered: ${e.title}`, body, { label: "View my registration", url }));
 }

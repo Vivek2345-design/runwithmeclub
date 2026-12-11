@@ -121,6 +121,8 @@ model Event {
   registrationClosesAt DateTime?
   addonLabel           String?
   addonPriceInr        Int       @default(0)
+  // A hosted payment page (e.g. Razorpay Payment Link) used while no gateway keys are set; staff mark payments by hand
+  addonPaymentLink     String?
   waiver               String?
   mapUrl               String?
   entries              EventEntry[]

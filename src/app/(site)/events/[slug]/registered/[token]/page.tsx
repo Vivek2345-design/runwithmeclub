@@ -19,6 +19,8 @@ export default async function RegisteredPage({ params, searchParams }: { params:
   if (!x || x.event.slug !== slug) notFound();
   const e = x.event;
   const cancelled = x.status !== "CONFIRMED";
+  // Without a gateway, fall back to the event's payment link. Those payments are confirmed by the organisers.
+  const link = !cancelled && e.addonLabel && !x.addonPaid && !env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date() ? e.addonPaymentLink : null;
   const canPay = !cancelled && e.addonLabel && !x.addonPaid && env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date();
 
   return (
@@ -36,7 +38,13 @@ export default async function RegisteredPage({ params, searchParams }: { params:
           <div className="mt-4 border-t border-line pt-4">
             <p className="mb-2 text-sm"><b>{e.addonLabel}:</b> {x.addonPaid ? "paid ✓" : `${inr(e.addonPriceInr)}${x.addon ? ", not paid yet" : " (optional)"}`}</p>
             {canPay && <PayButton purchase={{ kind: "ADDON", token }} label={`Pay ${inr(e.addonPriceInr)} for breakfast`} />}
-            {!x.addonPaid && !env.paymentsEnabled && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t switched on yet. Please pay the organisers.</p>}
+            {link && (
+              <>
+                <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Pay {inr(e.addonPriceInr)} for breakfast</a>
+                <p className="mt-2 text-xs text-muted">On the payment page, use the same name, email and mobile number as above so we can match your payment. This page shows &ldquo;paid&rdquo; after the organisers confirm it.</p>
+              </>
+            )}
+            {!x.addonPaid && !env.paymentsEnabled && !link && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t switched on yet. Please pay the organisers.</p>}
           </div>
         )}
       </div>

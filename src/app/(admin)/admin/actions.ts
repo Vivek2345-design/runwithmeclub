@@ -92,6 +92,7 @@ const eventSchema = z.object({
   addonLabel: optText(120),
   addonPriceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(100000)),
   waiver: optText(3000),
+  addonPaymentLink: z.string().trim().max(500).optional(),
   mapUrl: z.string().trim().max(500).optional(),
   hue: z.preprocess((v) => Number(v), z.number().int().min(0).max(360)),
   description: z.string().trim().min(10).max(5000),
@@ -108,10 +109,12 @@ function parseEvent(formData: FormData) {
   if (p.data.registrationUrl && !registrationUrl) return null;
   const mapUrl = p.data.mapUrl ? safeHttpUrl(p.data.mapUrl) : null;
   if (p.data.mapUrl && !mapUrl) return null;
+  const addonPaymentLink = p.data.addonPaymentLink ? safeHttpUrl(p.data.addonPaymentLink) : null;
+  if (p.data.addonPaymentLink && !addonPaymentLink) return null;
   const registrationClosesAt = p.data.registrationClosesAt ? parseIstInput(p.data.registrationClosesAt) : null;
   if (p.data.registrationClosesAt && !registrationClosesAt) return null;
   const openForm = formData.get("openForm") === "on";
-  return { ...p.data, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
+  return { ...p.data, addonPaymentLink, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
 }
 
 export async function createEvent(formData: FormData) {
