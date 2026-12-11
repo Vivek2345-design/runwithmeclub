@@ -43,7 +43,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
             {button && (
               <>
                 <RazorpayButton buttonId={button} />
-                <p className="mt-2 text-xs text-muted">In the payment window, use the same name, email and mobile number as above so we can match your payment. This page shows &ldquo;paid&rdquo; after the organisers confirm it.</p>
+                <p className="mt-2 text-xs text-muted">In the payment window, use the same email and mobile number as above so we can match your payment. Already paid? Don&rsquo;t pay again: refresh this page in a minute. If it still says not paid, the organisers will confirm it.</p>
               </>
             )}
             {link && (

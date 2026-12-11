@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { fulfilPayment } from "@/lib/payments";
+import { fulfilPayment, recordHostedPayment } from "@/lib/payments";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 import { paymentEmail } from "@/lib/receipts";
 
@@ -11,7 +11,7 @@ export async function POST(req: Request) {
 
   let body: {
     event?: string;
-    payload?: { payment?: { entity?: { id: string; order_id?: string; amount: number; status: string } }; refund?: { entity?: { payment_id: string; amount: number } } };
+    payload?: { payment?: { entity?: { id: string; order_id?: string; amount: number; status: string; email?: string; contact?: string } }; refund?: { entity?: { payment_id: string; amount: number } } };
   };
   try {
     body = JSON.parse(raw);
@@ -21,8 +21,10 @@ export async function POST(req: Request) {
 
   try {
     const pay = body.payload?.payment?.entity;
-    if ((body.event === "payment.captured" || body.event === "order.paid") && pay?.order_id && pay.status === "captured") {
-      const r = await fulfilPayment(pay.order_id, pay.id, pay.amount);
+    if ((body.event === "payment.captured" || body.event === "order.paid") && pay && pay.status === "captured") {
+      let r: { result: string; paymentRowId?: string } = pay.order_id ? await fulfilPayment(pay.order_id, pay.id, pay.amount) : { result: "unknown_order" };
+      // Not an order this site created: it may come from a Payment Button or Link.
+      if (r.result === "unknown_order") r = await recordHostedPayment({ id: pay.id, orderId: pay.order_id, amount: pay.amount, email: pay.email, contact: pay.contact });
       if ((r.result === "paid" || r.result === "needs_refund") && r.paymentRowId) void paymentEmail(r.paymentRowId);
     } else if (body.event === "payment.failed" && pay?.order_id) {
       // A later successful attempt on the same order still goes through.

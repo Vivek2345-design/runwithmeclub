@@ -5,6 +5,16 @@ import { inr } from "./format";
 
 /** Emails a receipt, or an apology when money was taken but the purchase couldn't be delivered. */
 export async function paymentEmail(paymentRowId: string) {
+  // Sent in the background after a payment, so a problem here must never surface as a crash.
+  try {
+    return await send(paymentRowId);
+  } catch (e) {
+    console.error("[payments] receipt email failed", e);
+    return false;
+  }
+}
+
+async function send(paymentRowId: string) {
   const p = await db.payment.findUnique({ where: { id: paymentRowId }, include: { user: true } });
   if (!p) return false;
   const entry = p.entryId ? await db.eventEntry.findUnique({ where: { id: p.entryId }, include: { event: true } }) : null;

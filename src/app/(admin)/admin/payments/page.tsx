@@ -34,7 +34,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <StatCard label="This month" value={inr(Math.round((month._sum.amountPaise ?? 0) / 100))} hint={`${month._count} payments`} tone="good" />
         <StatCard label="All time" value={inr(Math.round((all._sum.amountPaise ?? 0) / 100))} hint={`${all._count} payments`} />
-        <StatCard label="Need a refund" value={attention} hint="Paid but not delivered" tone={attention ? "warn" : "teal"} />
+        <StatCard label="Needs attention" value={attention} hint="Refund or match by hand" tone={attention ? "warn" : "teal"} />
       </div>
       {rows.length === 0 ? <EmptyState title="No payments yet" /> : (
         <div className="card overflow-x-auto !p-2 sm:!p-3">

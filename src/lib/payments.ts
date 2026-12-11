@@ -185,3 +185,51 @@ export async function settlePhonepe(orderId: string): Promise<{ result: Fulfilme
   }
   return { result: "pending", paymentRowId: row.id };
 }
+
+export type HostedPayment = { id: string; orderId?: string; amount: number; email?: string; contact?: string };
+
+const last10 = (s: string) => s.replace(/\D/g, "").slice(-10);
+
+/**
+ * A payment made on a Razorpay Payment Button or Link, which the site did not start. It is matched to a registration by
+ * exact amount plus the payer's email or mobile number. Anything unclear is recorded for staff instead of guessed.
+ * Safe to repeat: one row per Razorpay payment id.
+ */
+export async function recordHostedPayment(p: HostedPayment): Promise<{ result: "paid" | "unmatched" | "duplicate" | "already" | "ignored"; paymentRowId?: string }> {
+  if (await db.payment.findUnique({ where: { gatewayPaymentId: p.id } })) return { result: "already" };
+  // Only upcoming events that use a button or link, and only the exact add-on price; other club payments are left alone.
+  const events = (await db.event.findMany({ where: { status: "PUBLISHED", startsAt: { gt: new Date() }, OR: [{ addonButtonId: { not: null } }, { addonPaymentLink: { not: null } }] } }))
+    .filter((e) => e.addonLabel && e.addonPriceInr * 100 === p.amount);
+  if (events.length === 0) return { result: "ignored" };
+
+  const email = p.email?.trim().toLowerCase() ?? "";
+  const phone = last10(p.contact ?? "");
+  const entries = await db.eventEntry.findMany({ where: { eventId: { in: events.map((e) => e.id) }, status: "CONFIRMED" } });
+  const byEmail = entries.filter((x) => email && x.email === email);
+  // The email identifies one person; a mobile number is used only if the email matches nobody.
+  const matches = byEmail.length ? byEmail : entries.filter((x) => phone.length === 10 && last10(x.phone) === phone);
+  const unpaid = matches.filter((x) => !x.addonPaid);
+
+  const entry = unpaid.length === 1 ? unpaid[0] : null;
+  const duplicate = !entry && matches.length > 0 && unpaid.length === 0;
+  const note = entry ? null
+    : duplicate ? `Already paid: this looks like a second payment (${email || p.contact}). Check and refund.`
+    : `Couldn't match to one registration. Payer: ${email || "no email"}, ${p.contact || "no mobile"}. Find them and mark paid.`;
+  const event = events.find((e) => e.id === (entry ?? matches[0])?.eventId) ?? events[0];
+
+  try {
+    const row = await db.$transaction(async (tx) => {
+      const created = await tx.payment.create({
+        data: { kind: "ADDON", gateway: "RAZORPAY", eventId: event.id, entryId: entry?.id ?? null, description: `${event.addonLabel} - ${event.title}`, amountPaise: p.amount,
+          status: "PAID", paidAt: new Date(), gatewayOrderId: p.orderId ?? `pay:${p.id}`, gatewayPaymentId: p.id, note },
+      });
+      if (entry) await tx.eventEntry.update({ where: { id: entry.id }, data: { addon: true, addonPaid: true } });
+      return created;
+    });
+    return { result: entry ? "paid" : duplicate ? "duplicate" : "unmatched", paymentRowId: row.id };
+  } catch (e) {
+    // Razorpay sends two events for one payment; if the other one got there first there is nothing to do.
+    if ((e as { code?: string }).code === "P2002") return { result: "already" };
+    throw e;
+  }
+}

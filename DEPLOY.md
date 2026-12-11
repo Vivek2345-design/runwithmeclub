@@ -123,6 +123,10 @@ To turn it off, set `REQUIRE_STRAVA` to `false` in Railway.
 
 Signup asks for name, email, password, date of birth (minimum age 16), contact number, T-shirt size, complete address, city, state and pincode. Members can edit everything except date of birth in Profile; admins see all of it in Members and in the CSV exports (the event attendee CSV includes T-shirt size for kit planning). Accounts created before this change have these fields blank until the member fills them in.
 
+## Payment Button payments (no API keys)
+
+To have Payment Button or Link payments marked paid automatically, add only a webhook in Razorpay (Live mode): URL `https://runwithme.club/api/razorpay/webhook`, a secret of your own, event `payment.captured`; put the same secret in Railway as `RAZORPAY_WEBHOOK_SECRET`. A payment is matched to a registration when the amount is exactly the add-on price and the payer's email (or else mobile) matches one unpaid registration. Anything else appears in Admin -> Payments for you to check. Payments made before the webhook existed must be marked paid by hand.
+
 ## Online payments with PhonePe
 
 PhonePe is used as soon as `PHONEPE_CLIENT_ID` and `PHONEPE_CLIENT_SECRET` are set (it takes priority over Razorpay). The payer goes to PhonePe's page and comes back to the site.
