@@ -93,6 +93,8 @@ const eventSchema = z.object({
   addonPriceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(100000)),
   waiver: optText(3000),
   addonPaymentLink: z.string().trim().max(500).optional(),
+  // Only the id is accepted (never pasted HTML); the page builds Razorpay's script tag itself.
+  addonButtonId: z.string().trim().regex(/^(pl_[A-Za-z0-9]{6,30})?$/).optional(),
   mapUrl: z.string().trim().max(500).optional(),
   hue: z.preprocess((v) => Number(v), z.number().int().min(0).max(360)),
   description: z.string().trim().min(10).max(5000),
@@ -114,7 +116,7 @@ function parseEvent(formData: FormData) {
   const registrationClosesAt = p.data.registrationClosesAt ? parseIstInput(p.data.registrationClosesAt) : null;
   if (p.data.registrationClosesAt && !registrationClosesAt) return null;
   const openForm = formData.get("openForm") === "on";
-  return { ...p.data, addonPaymentLink, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
+  return { ...p.data, addonButtonId: p.data.addonButtonId || null, addonPaymentLink, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
 }
 
 export async function createEvent(formData: FormData) {

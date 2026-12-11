@@ -91,7 +91,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <h2 className="mb-1 text-xl font-bold">Register for free</h2>
               {e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
               {formOpen && !formFull ? (
-                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={GENDERS} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink)}
+                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={GENDERS} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)}
                   defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>

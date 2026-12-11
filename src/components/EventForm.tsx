@@ -36,6 +36,7 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
           <Field label="Add-on price (₹)" htmlFor="addonPriceInr"><input id="addonPriceInr" name="addonPriceInr" type="number" min="0" className="input" defaultValue={e?.addonPriceInr ?? 0} /></Field>
         </div>
         <Field label="Add-on payment link (optional)" htmlFor="addonPaymentLink" hint="For example a Razorpay Payment Link. Used only while no payment gateway keys are set. Mark those payments as paid yourself."><input id="addonPaymentLink" name="addonPaymentLink" inputMode="url" className="input" maxLength={500} placeholder="https://rzp.io/..." defaultValue={e?.addonPaymentLink ?? ""} /></Field>
+        <Field label="Razorpay Payment Button ID (optional)" htmlFor="addonButtonId" hint="The pl_... value from the button's code. Shown instead of the link while no gateway keys are set. Mark those payments as paid yourself."><input id="addonButtonId" name="addonButtonId" className="input" maxLength={40} pattern="pl_[A-Za-z0-9]{6,30}" placeholder="pl_XXXXXXXXXXXXXX" defaultValue={e?.addonButtonId ?? ""} /></Field>
         <Field label="Waiver participants must accept (optional)" htmlFor="waiver"><textarea id="waiver" name="waiver" className="input" rows={4} maxLength={3000} defaultValue={e?.waiver ?? ""} /></Field>
       </fieldset>
       <Field label="Google Maps link (optional)" htmlFor="mapUrl"><input id="mapUrl" name="mapUrl" inputMode="url" className="input" maxLength={500} defaultValue={e?.mapUrl ?? ""} /></Field>

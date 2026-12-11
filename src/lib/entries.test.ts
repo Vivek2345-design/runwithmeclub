@@ -37,7 +37,8 @@ describe("the Pagdandi draft added by the migration", () => {
     expect(draft!.registrationClosesAt!.toISOString()).toBe("2026-12-21T18:29:59.000Z");
     expect(draft!.description).toContain("पगडंडी");
     expect(draft!.waiver).toContain("physically fit");
-    expect(draft!.addonPaymentLink).toBe("https://rzp.io/rzp/2Asd4dUh");
+    expect(draft!.addonButtonId).toBe("pl_UAlkrjqTvacHf1");
+    expect(draft!.addonPaymentLink).toBeNull();
   });
 });
 
