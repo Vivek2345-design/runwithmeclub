@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { NewEventPopupLoader } from "@/components/NewEventPopupLoader";
 import { SiteMenu, ThemeToggle } from "@/components/client";
-import { BRAND, CONTACT_EMAIL } from "@/lib/brand";
+import { BRAND, CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/brand";
 import { getUser } from "@/lib/session";
 
 const NAV = [
@@ -61,7 +61,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         </div>
         <div className="border-t border-line">
           <div className="container-x flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-muted">
-            <span>&copy; {new Date().getFullYear()} {BRAND}. All rights reserved.</span>
+            <span>&copy; {new Date().getFullYear()} {BRAND}. All rights reserved.<br />This website belongs to <strong className="font-semibold text-ink">{LEGAL_ENTITY}</strong>.</span>
             <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-ink">{CONTACT_EMAIL}</a>
           </div>
         </div>

@@ -2,6 +2,8 @@ export const BRAND = "RunWithMeClub";
 export const TAGLINE = "Run together. Get faster. Have fun.";
 export const CONTACT_EMAIL = "connect@runwithme.club";
 export const TIMEZONE = "Asia/Kolkata";
+// The registered business behind the website (shown in the footer, on legal pages and in emails; payment providers ask for it).
+export const LEGAL_ENTITY = "PERFECT FITNESS SOLUTIONS PRIVATE LIMITED";
 
 export const PLANS = {
   FREE: { name: "Guest", price: 0, blurb: "Try the club, join open runs, track your training.", perks: ["Log unlimited activities", "Personal dashboard and records", "Join open community runs", "Monthly challenges"] },

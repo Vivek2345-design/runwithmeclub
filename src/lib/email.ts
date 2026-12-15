@@ -1,4 +1,4 @@
-import { BRAND, CONTACT_EMAIL } from "./brand";
+import { BRAND, CONTACT_EMAIL, LEGAL_ENTITY } from "./brand";
 import { env } from "./env";
 
 export type Mail = { to: string; subject: string; text: string; html?: string; replyTo?: string; headers?: Record<string, string> };
@@ -84,7 +84,7 @@ export function layout(title: string, body: string, cta?: { label: string; url: 
 <div style="font-size:20px;font-weight:800;margin-bottom:18px">${esc(BRAND.replace(/Club$/, ""))}<span style="color:#f2541b">Club</span></div>
 <div style="background:#fff;border:1px solid #e6e3da;border-radius:14px;padding:26px">
 <h1 style="font-size:20px;margin:0 0 14px">${esc(title)}</h1>${paras}${button}</div>
-<p style="color:#5d6877;font-size:12px;margin:16px 4px">${footer ? `${esc(footer).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#5d6877">$1</a>')}<br><br>` : ""}${esc(BRAND)} &middot; <a href="mailto:${CONTACT_EMAIL}" style="color:#5d6877">${CONTACT_EMAIL}</a></p>
+<p style="color:#5d6877;font-size:12px;margin:16px 4px">${footer ? `${esc(footer).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#5d6877">$1</a>')}<br><br>` : ""}${esc(BRAND)} &middot; ${esc(LEGAL_ENTITY)} &middot; <a href="mailto:${CONTACT_EMAIL}" style="color:#5d6877">${CONTACT_EMAIL}</a></p>
 </div></body></html>`;
 }
 

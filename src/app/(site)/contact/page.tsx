@@ -2,7 +2,7 @@ import { Mail, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { Field, Flash, SectionHeading } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
-import { CONTACT_EMAIL } from "@/lib/brand";
+import { CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/brand";
 import { sendMessage } from "./actions";
 
 export const metadata: Metadata = { title: "Contact us", description: "Questions about joining, events or memberships? Get in touch with RunWithMeClub.", alternates: { canonical: "/contact" } };
@@ -16,6 +16,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <ul className="mt-8 space-y-4 text-sm">
           <li className="flex items-center gap-3"><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Mail size={19} /></span><a className="hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></li>
           <li className="flex items-center gap-3"><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-soft text-teal"><MessageCircle size={19} /></span>We usually reply within two working days.</li>
+          <li className="text-sm text-muted">This website belongs to <strong className="text-ink">{LEGAL_ENTITY}</strong>.</li>
         </ul>
       </div>
       <form action={sendMessage} className="card space-y-4">
