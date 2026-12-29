@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Field, Flash, SectionHeading } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/brand";
+import { formStamp } from "@/lib/spam";
 import { sendMessage } from "./actions";
 
 export const metadata: Metadata = { title: "Contact us", description: "Questions about joining, events or memberships? Get in touch with RunWithMeClub.", alternates: { canonical: "/contact" } };
@@ -28,6 +29,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
         <Field label="Subject" htmlFor="subject"><input id="subject" name="subject" className="input" required minLength={2} maxLength={120} defaultValue={sp.subject ?? ""} /></Field>
         <Field label="Message" htmlFor="body"><textarea id="body" name="body" className="input" required minLength={10} maxLength={4000} rows={6} /></Field>
         <div className="hidden" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+        <input type="hidden" name="stamp" value={formStamp()} />
         <SubmitButton pendingText="Sending…">Send message</SubmitButton>
       </form>
     </div>

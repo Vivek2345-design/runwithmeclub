@@ -224,6 +224,12 @@ model ContactMessage {
   createdAt DateTime @default(now())
 }
 
+// Contact-form senders whose messages are dropped: a full address, or "@domain" for a whole domain.
+model BlockedSender {
+  value     String   @id
+  createdAt DateTime @default(now())
+}
+
 // One-time password reset links. Only a hash of the token is stored.
 model PasswordResetToken {
   id        String    @id @default(cuid())
