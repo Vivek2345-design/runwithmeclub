@@ -81,7 +81,7 @@ const MESSAGES: Record<string, string> = {
   payment_required: "This is a paid event. Please pay to register.",
   payment_refund: "We received your payment but couldn't complete the booking. The club will contact you about a refund.",
   registered: "You're registered! We've emailed you the details.",
-  pay_to_confirm: "Details saved. Pay below to confirm your place.",
+  pay_to_confirm: "One step left: pay below to complete your registration.",
   addon_paid: "Payment received. Thank you!",
   entry_cancelled: "Your registration has been cancelled.",
   payment_pending: "Your payment is still being confirmed. We'll email you once it's done. Please don't pay again yet.",

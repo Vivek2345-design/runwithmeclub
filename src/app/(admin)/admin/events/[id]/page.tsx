@@ -53,7 +53,7 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
         actions={<><Badge tone={e.status === "PUBLISHED" ? "badge-good" : e.status === "DRAFT" ? "badge-warn" : "badge-bad"}>{e.status}</Badge>{e.status !== "DRAFT" && <Link href={`/events/${e.slug}`} className="btn btn-sm" target="_blank"><ExternalLink size={15} /> Public page</Link>}<a href={`/admin/events/${e.id}/export`} className="btn btn-sm"><Download size={15} /> Attendees CSV</a></>} />
       <Flash ok={sp.ok} error={sp.error} />
       {e.openForm ? (
-        <div className="mb-6"><EntryList entries={entries} addonLabel={e.addonLabel} /></div>
+        <div className="mb-6"><EntryList entries={entries} addonLabel={e.addonLabel} required={e.addonRequired} /></div>
       ) : e.registrationUrl ? (
         <div className="mb-6 grid gap-3 md:grid-cols-2">
           <StatCard label="Fee" value={e.priceInr ? `₹${e.priceInr}` : "Free"} tone="teal" />

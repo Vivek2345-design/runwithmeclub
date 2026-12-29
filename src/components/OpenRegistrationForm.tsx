@@ -50,7 +50,7 @@ export function OpenRegistrationForm({
         <legend className="label">Your registration</legend>
         {category && <p className="rounded-xl border border-line p-3 text-sm"><b>Distance:</b> {category}</p>}
         {addonRequired && addonLabel ? (
-          <p className="rounded-xl border border-line p-3 text-sm"><input type="hidden" name="addon" value="yes" /><b>{addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "You'll pay online on the next page." : "Online payment isn't switched on yet. Please pay the organisers."}</span></p>
+          <p className="rounded-xl border border-line p-3 text-sm"><input type="hidden" name="addon" value="yes" /><b>{addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "Pay on the next page. Your registration is complete only after payment." : "Online payment isn't switched on yet. Please pay the organisers."}</span></p>
         ) : <p className="rounded-xl border border-line p-3 text-sm"><b>I am participating:</b> free</p>}
         {!addonRequired && addonLabel && (
           <label className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm">
@@ -68,7 +68,7 @@ export function OpenRegistrationForm({
         </div>
       )}
       <div className="hidden" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
-      <button type="submit" className="btn btn-primary btn-lg w-full" disabled={pending} aria-busy={pending}>{pending ? "Registering…" : addonRequired && canPayOnline ? "Register and continue to payment" : "Register"}</button>
+      <button type="submit" className="btn btn-primary btn-lg w-full" disabled={pending} aria-busy={pending}>{pending ? "Registering…" : addonRequired && canPayOnline ? "Continue to payment" : "Register"}</button>
       <p className="text-xs text-muted">We use these details to run this event and contact you{askEmergency ? " or your emergency contact" : ""}. See our <a href="/privacy" className="underline" target="_blank">privacy policy</a>.</p>
     </form>
   );

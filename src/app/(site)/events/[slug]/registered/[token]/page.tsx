@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/client";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { PayButton } from "@/components/PayButton";
 import { RazorpayButton } from "@/components/RazorpayButton";
 import { Flash } from "@/components/ui";
@@ -20,6 +21,8 @@ export default async function RegisteredPage({ params, searchParams }: { params:
   if (!x || x.event.slug !== slug) notFound();
   const e = x.event;
   const cancelled = x.status !== "CONFIRMED";
+  // With a compulsory fee, submitting the form is not yet a registration: the money is.
+  const awaiting = !cancelled && e.addonRequired && !x.addonPaid;
   // Without a gateway, fall back to the event's payment link. Those payments are confirmed by the organisers.
   const button = !cancelled && e.addonLabel && !x.addonPaid && !env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date() ? e.addonButtonId : null;
   const link = !button && !cancelled && e.addonLabel && !x.addonPaid && !env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date() ? e.addonPaymentLink : null;
@@ -27,9 +30,11 @@ export default async function RegisteredPage({ params, searchParams }: { params:
 
   return (
     <div className="container-x max-w-xl py-12">
-      <Flash ok={sp.ok} error={sp.error} />
+      <Flash ok={awaiting ? sp.ok : sp.ok === "pay_to_confirm" ? undefined : sp.ok} error={sp.error} />
+      {/* Checks for the payment confirmation so the page updates by itself. */}
+      <AutoRefresh active={awaiting} />
       <div className="card">
-        <p className="eyebrow">{cancelled ? "Cancelled" : e.addonRequired && !x.addonPaid ? "Payment pending" : "You're registered"}</p>
+        <p className="eyebrow">{cancelled ? "Cancelled" : awaiting ? "Complete your payment to register" : "You're registered"}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{e.title}</h1>
         <p className="mt-2 text-sm text-muted">{fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)} IST<br />{e.location}</p>
         {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand">Open in Google Maps</a>}

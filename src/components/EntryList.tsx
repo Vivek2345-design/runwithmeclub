@@ -4,11 +4,12 @@ import { fmtDate } from "@/lib/format";
 import { ConfirmButton, SubmitButton } from "./client";
 
 /** Admin view of open-form sign-ups, including who has paid for the add-on. */
-export function EntryList({ entries, addonLabel }: { entries: EventEntry[]; addonLabel: string | null }) {
+export function EntryList({ entries, addonLabel, required }: { entries: EventEntry[]; addonLabel: string | null; required?: boolean }) {
   const active = entries.filter((x) => x.status === "CONFIRMED");
+  const registered = required ? active.filter((x) => x.addonPaid).length : active.length;
   return (
     <section className="card !p-2 sm:!p-4">
-      <h2 className="mb-1 px-2 font-bold sm:px-0">Registrations ({active.length})</h2>
+      <h2 className="mb-1 px-2 font-bold sm:px-0">Registrations ({registered}){required && active.length > registered && <span className="ml-2 badge badge-warn">{active.length - registered} awaiting payment</span>}</h2>
       {addonLabel && <p className="mb-2 px-2 text-xs text-muted sm:px-0">{addonLabel}: {active.filter((x) => x.addon).length} opted, {active.filter((x) => x.addonPaid).length} paid</p>}
       {active.length === 0 ? <p className="px-2 pb-2 text-sm text-muted">No registrations yet.</p> : (
         <div className="overflow-x-auto"><table className="table">
