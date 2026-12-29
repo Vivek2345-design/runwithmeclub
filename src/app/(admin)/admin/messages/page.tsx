@@ -5,7 +5,7 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmtDateTime } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
-import { deleteMessage, setMessageStatus } from "../actions";
+import { blockMessageSender, deleteAllMessages, deleteMessage, setMessageStatus, unblockSender } from "../actions";
 
 export const metadata: Metadata = { title: "Messages" };
 export const dynamic = "force-dynamic";
@@ -14,10 +14,19 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   await requireStaff();
   const sp = await searchParams;
   const archived = sp.view === "archived";
-  const msgs = await db.contactMessage.findMany({ where: { status: archived ? "ARCHIVED" : { not: "ARCHIVED" } }, orderBy: { createdAt: "desc" }, take: 100 });
+  const where = { status: archived ? "ARCHIVED" : { not: "ARCHIVED" } };
+  const [msgs, total, blocked] = await Promise.all([
+    db.contactMessage.findMany({ where, orderBy: { createdAt: "desc" }, take: 100 }),
+    db.contactMessage.count({ where }),
+    db.blockedSender.findMany({ orderBy: { createdAt: "desc" } }),
+  ]);
   return (
     <>
-      <PageHeader title="Messages" description="Enquiries sent through the Contact form." actions={<a href={archived ? "/admin/messages" : "/admin/messages?view=archived"} className="btn btn-sm">{archived ? "Show inbox" : "Show archived"}</a>} />
+      <PageHeader title="Messages" description="Enquiries sent through the Contact form." actions={<div className="flex flex-wrap gap-2">
+        <a href={archived ? "/admin/messages" : "/admin/messages?view=archived"} className="btn btn-sm">{archived ? "Show inbox" : "Show archived"}</a>
+        {total > 0 && <form action={deleteAllMessages.bind(null, archived ? "archived" : "inbox")}><ConfirmButton message={`Permanently delete all ${total} ${archived ? "archived" : "inbox"} messages? This cannot be undone.`}>Delete all ({total})</ConfirmButton></form>}
+      </div>} />
+      {total > msgs.length && <p className="mb-3 text-sm text-muted">Showing the newest {msgs.length} of {total}.</p>}
       {msgs.length === 0 ? <EmptyState icon={<Mail size={22} />} title={archived ? "No archived messages" : "Inbox zero"} text="New enquiries will appear here." /> : (
         <ul className="space-y-3">{msgs.map((m) => (
           <li key={m.id} className={`card ${m.status === "NEW" ? "!border-brand/50" : ""}`}>
@@ -28,10 +37,19 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
               <a className="btn btn-sm btn-primary" href={`mailto:${m.email}?subject=${encodeURIComponent(`Re: ${m.subject}`)}`}>Reply by email</a>
               {m.status === "NEW" && <form action={setMessageStatus.bind(null, m.id, "READ")}><SubmitButton className="btn btn-sm" pendingText="…">Mark as read</SubmitButton></form>}
               {m.status !== "ARCHIVED" ? <form action={setMessageStatus.bind(null, m.id, "ARCHIVED")}><SubmitButton className="btn btn-sm" pendingText="…">Archive</SubmitButton></form> : <form action={setMessageStatus.bind(null, m.id, "READ")}><SubmitButton className="btn btn-sm" pendingText="…">Move to inbox</SubmitButton></form>}
+              <form action={blockMessageSender.bind(null, m.id)}><ConfirmButton message={`Block ${m.email} and delete all messages from this address?`} className="btn btn-sm btn-danger">Block sender</ConfirmButton></form>
               <form action={deleteMessage.bind(null, m.id)}><ConfirmButton message="Delete this message permanently?" className="btn btn-sm btn-ghost btn-danger">Delete</ConfirmButton></form>
             </div>
           </li>
         ))}</ul>
+      )}
+      {blocked.length > 0 && (
+        <section className="card mt-8">
+          <h2 className="font-bold">Blocked senders ({blocked.length})</h2>
+          <ul className="mt-3 space-y-2 text-sm">{blocked.map((b) => (
+            <li key={b.value} className="flex items-center justify-between gap-3"><span className="break-all">{b.value}</span><form action={unblockSender.bind(null, b.value)}><SubmitButton className="btn btn-sm" pendingText="…">Unblock</SubmitButton></form></li>
+          ))}</ul>
+        </section>
       )}
     </>
   );

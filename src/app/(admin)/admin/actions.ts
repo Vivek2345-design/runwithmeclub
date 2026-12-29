@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { generateTempPassword, hashPassword } from "@/lib/auth";
+import { blockSender } from "@/lib/spam";
 import { db } from "@/lib/db";
 import { promoteWaitlistIds } from "@/lib/events";
 import { announceEvent } from "@/lib/announce";
@@ -307,6 +308,27 @@ export async function deleteMessage(id: string) {
   await requireStaff();
   await db.contactMessage.delete({ where: { id } });
   revalidatePath("/admin", "layout");
+}
+
+/** Empties one view (the inbox or the archive), including messages beyond those shown on screen. */
+export async function deleteAllMessages(view: "inbox" | "archived") {
+  await requireStaff();
+  await db.contactMessage.deleteMany({ where: { status: view === "archived" ? "ARCHIVED" : { not: "ARCHIVED" } } });
+  revalidatePath("/admin", "layout");
+}
+
+export async function blockMessageSender(id: string) {
+  await requireStaff();
+  const m = await db.contactMessage.findUnique({ where: { id } });
+  if (!m) return;
+  await blockSender(m.email);
+  revalidatePath("/admin", "layout");
+}
+
+export async function unblockSender(value: string) {
+  await requireStaff();
+  await db.blockedSender.deleteMany({ where: { value } });
+  revalidatePath("/admin/messages");
 }
 
 export async function toggleAddonPaid(entryId: string) {
