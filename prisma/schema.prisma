@@ -230,6 +230,12 @@ model BlockedSender {
   createdAt DateTime @default(now())
 }
 
+// One row per day whose registration report has gone out, so restarts never send it twice.
+model ReportLog {
+  day    String   @id
+  sentAt DateTime @default(now())
+}
+
 // One-time password reset links. Only a hash of the token is stored.
 model PasswordResetToken {
   id        String    @id @default(cuid())

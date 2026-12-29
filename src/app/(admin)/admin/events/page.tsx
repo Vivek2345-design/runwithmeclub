@@ -5,6 +5,8 @@ import { Badge, EmptyState, Flash, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { EVENT_TYPES, fmtDate, fmtTime, inr } from "@/lib/format";
 import { requireStaff } from "@/lib/session";
+import { SubmitButton } from "@/components/client";
+import { sendReportNow } from "../actions";
 
 export const metadata: Metadata = { title: "Manage events" };
 export const dynamic = "force-dynamic";
@@ -20,7 +22,7 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
   });
   return (
     <>
-      <PageHeader title="Events" description="Create runs, races and workshops, and manage registrations." actions={<><Link href={past ? "/admin/events" : "/admin/events?past=1"} className="btn btn-sm">{past ? "Show upcoming" : "Show past"}</Link><Link href="/admin/events/new" className="btn btn-primary btn-sm"><Plus size={16} /> New event</Link></>} />
+      <PageHeader title="Events" description="Create runs, races and workshops, and manage registrations." actions={<><form action={sendReportNow}><SubmitButton className="btn btn-sm" pendingText="Sending…">Email report now</SubmitButton></form><Link href={past ? "/admin/events" : "/admin/events?past=1"} className="btn btn-sm">{past ? "Show upcoming" : "Show past"}</Link><Link href="/admin/events/new" className="btn btn-primary btn-sm"><Plus size={16} /> New event</Link></>} />
       <Flash ok={sp.ok} error={sp.error} />
       {events.length === 0 ? <EmptyState title={past ? "No past events" : "No upcoming events"} action={<Link href="/admin/events/new" className="btn btn-primary btn-sm">Create an event</Link>} /> : (
         <div className="card overflow-x-auto !p-2 sm:!p-3">

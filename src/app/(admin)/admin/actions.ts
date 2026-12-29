@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { generateTempPassword, hashPassword } from "@/lib/auth";
 import { blockSender } from "@/lib/spam";
+import { sendReport } from "@/lib/daily-report";
+import { dayKey } from "@/lib/metrics";
 import { db } from "@/lib/db";
 import { promoteWaitlistIds } from "@/lib/events";
 import { announceEvent } from "@/lib/announce";
@@ -329,6 +331,13 @@ export async function unblockSender(value: string) {
   await requireStaff();
   await db.blockedSender.deleteMany({ where: { value } });
   revalidatePath("/admin/messages");
+}
+
+/** Today's numbers so far, on demand. */
+export async function sendReportNow() {
+  await requireStaff();
+  const result = await sendReport(dayKey(new Date()));
+  redirect(`/admin/events?${result === "sent" ? "ok=report_sent" : `error=report_${result}`}`);
 }
 
 export async function toggleAddonPaid(entryId: string) {

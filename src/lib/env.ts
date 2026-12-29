@@ -34,6 +34,11 @@ export const env = {
   get emailFrom() {
     return process.env.EMAIL_FROM ?? "RunWithMeClub <connect@runwithme.club>";
   },
+  /** Who gets the daily registration report. Comma-separated; set REPORT_EMAILS=off to stop it. */
+  get reportEmails(): string[] {
+    const v = process.env.REPORT_EMAILS || "support@coachravinder.com";
+    return v.split(",").map((s) => s.trim()).filter((s) => s.includes("@"));
+  },
   get razorpayKeyId() {
     return process.env.RAZORPAY_KEY_ID ?? "";
   },

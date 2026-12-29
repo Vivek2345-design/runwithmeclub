@@ -12,4 +12,7 @@ export async function register() {
   if (problems.length) throw new Error(`Invalid production configuration:\n - ${problems.join("\n - ")}`);
 
   if (!process.env.RESEND_API_KEY) console.warn("[config] RESEND_API_KEY is not set: password reset and notification emails will not be sent.");
+
+  const { startDailyReport } = await import("./lib/daily-report");
+  startDailyReport();
 }
