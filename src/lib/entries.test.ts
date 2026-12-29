@@ -120,3 +120,16 @@ describe("events with a compulsory fee and date of birth", () => {
     expect(row.dateOfBirth?.toISOString().slice(0, 10)).toBe("1990-04-02");
   });
 });
+
+describe("minimum age", () => {
+  it("is counted on the day of the event and needs a date of birth", async () => {
+    await newEvent({ startsAt: new Date("2027-01-02T01:05:00Z"), minAge: 16, askDob: true, askEmergency: false, waiver: null });
+    const data = en.entrySchemaFor({ askDob: true, askEmergency: false, binaryGender: false }).parse({ name: "Asha Rao", email: "a@x.com", phone: "9876543210", gender: "Female", dateOfBirth: "2011-01-03" });
+    const extra = { addon: false, waiverAccepted: false };
+    // turns 16 the day after the event
+    expect((await en.registerEntry(eventId, { ...data, ...extra })).result).toBe("underage");
+    expect((await en.registerEntry(eventId, { ...data, dateOfBirth: "", ...extra })).result).toBe("underage");
+    // turns 16 on the day
+    expect((await en.registerEntry(eventId, { ...data, dateOfBirth: "2011-01-02", ...extra })).result).toBe("ok");
+  });
+});

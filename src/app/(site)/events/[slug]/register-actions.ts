@@ -16,9 +16,10 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
   const fail = (errors: Record<string, string>) => ({ errors, values });
   if (raw.website) return fail({ _form: "Something went wrong." }); // honeypot
 
-  const options = await db.event.findUnique({ where: { id: eventId }, select: { askDob: true, askEmergency: true, binaryGender: true } });
+  const options = await db.event.findUnique({ where: { id: eventId }, select: { askDob: true, askEmergency: true, binaryGender: true, minAge: true } });
   if (!options) return fail({ _form: "Registration for this event is closed." });
-  const parsed = entrySchemaFor(options).safeParse(raw);
+  // An age limit can only be checked with a date of birth, so it is asked for even if that box is unticked.
+  const parsed = entrySchemaFor({ ...options, askDob: options.askDob || Boolean(options.minAge) }).safeParse(raw);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const i of parsed.error.issues) errors[String(i.path[0])] ??= i.message;
@@ -30,6 +31,7 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
 
   const r = await registerEntry(eventId, { ...parsed.data, addon: raw.addon === "yes", waiverAccepted: raw.waiver === "on" });
   if (r.result === "waiver") return fail({ waiver: "Please accept the waiver to register." });
+  if (r.result === "underage") return fail({ dateOfBirth: `You must be at least ${options.minAge} years old on the day of the event.` });
   if (r.result === "full") return fail({ _form: "Sorry, all slots are filled." });
   if (r.result === "closed") return fail({ _form: "Registration for this event is closed." });
   if (r.result === "duplicate") {

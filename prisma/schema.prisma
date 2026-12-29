@@ -125,6 +125,7 @@ model Event {
   addonRequired        Boolean   @default(false)
   categoryLabel        String?
   bannerUrl            String?
+  minAge               Int?
   registrationClosesAt DateTime?
   addonLabel           String?
   addonPriceInr        Int       @default(0)

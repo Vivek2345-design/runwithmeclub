@@ -1,5 +1,6 @@
 "use server";
 
+import { ageProblem } from "@/lib/age";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { rateLimited } from "@/lib/auth";
@@ -30,6 +31,12 @@ export async function startCheckout(input: unknown): Promise<StartResult> {
   if (!user) return { error: "Please log in first." };
   if (p.data.kind === "EVENT" && needsStravaConnection(user, env.requireStrava)) return { error: "Please connect Strava before registering for events." };
   if (rateLimited(`pay:${user.id}`, 10, 10 * 60 * 1000)) return { error: "Too many attempts. Please wait a few minutes." };
+  // Checked before any money moves, so nobody pays for an event they are too young to enter.
+  if (p.data.kind === "EVENT") {
+    const event = await db.event.findUnique({ where: { id: p.data.eventId }, select: { minAge: true, startsAt: true } });
+    const age = event && ageProblem(user.dateOfBirth, event);
+    if (age) return { error: age === "underage" ? "You are below the minimum age for this event." : "Add your date of birth in your profile first." };
+  }
   const r = await startPayment(user.id, p.data);
   if ("error" in r) return r;
   return { ...r, prefill: { name: user.name, email: user.email, contact: user.phone ?? "" } };

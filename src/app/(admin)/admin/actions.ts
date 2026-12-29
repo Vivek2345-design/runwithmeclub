@@ -96,6 +96,7 @@ const eventSchema = z.object({
   addonPriceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(100000)),
   waiver: optText(3000),
   categoryLabel: optText(80),
+  minAge: z.union([z.literal(""), z.coerce.number().int().min(1).max(100)]).optional().transform((v) => (typeof v === "number" ? v : null)),
   // A file shipped with the site (/banners/...) or a public https image.
   bannerUrl: z.string().trim().max(500).regex(/^($|\/banners\/[\w.-]+$|https:\/\/\S+$)/, "Use an https:// image link.").optional().transform((v) => v || null),
   addonPaymentLink: z.string().trim().max(500).optional(),

@@ -85,6 +85,8 @@ const MESSAGES: Record<string, string> = {
   report_sent: "Today's registration report has been emailed.",
   report_nothing: "There is no published upcoming event to report on.",
   report_failed: "The report email could not be sent. Check the email settings (RESEND_API_KEY).",
+  underage: "You are below the minimum age for this event.",
+  no_dob: "Add your date of birth in your profile to register for this event.",
   addon_paid: "Payment received. Thank you!",
   entry_cancelled: "Your registration has been cancelled.",
   payment_pending: "Your payment is still being confirmed. We'll email you once it's done. Please don't pay again yet.",

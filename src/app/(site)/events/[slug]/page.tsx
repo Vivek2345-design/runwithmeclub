@@ -102,7 +102,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <h2 className="mb-1 text-xl font-bold">{e.addonRequired ? "Register" : "Register for free"}</h2>
               {e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
               {formOpen && !formFull ? (
-                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)}
+                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob || Boolean(e.minAge)} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)}
                   defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>
@@ -131,6 +131,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <li className="flex gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.location}</span></li>
               {e.categoryLabel ? <li className="flex gap-3"><Route size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.categoryLabel}</span></li> : null}
               {e.distanceKm ? <li className="flex gap-3"><Route size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.distanceKm} km</span></li> : null}
+              {e.minAge ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>Minimum age: {e.minAge} years</span></li> : null}
               <li className="flex gap-3"><IndianRupee size={18} className="mt-0.5 shrink-0 text-brand" /><span>{inr(e.priceInr)}</span></li>
               {form ? (
                 e.capacity ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.capacity} slots</span></li> : null

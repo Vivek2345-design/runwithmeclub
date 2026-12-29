@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { ageProblem } from "@/lib/age";
 import { db } from "@/lib/db";
 import { cancelRegistration, register } from "@/lib/events";
 import { hasPaidForEvent } from "@/lib/payments";
@@ -19,7 +20,9 @@ export async function rsvp(eventId: string, from: string) {
   const slug = await slugFor(eventId);
   const user = await requireUser(slug ? `/events/${slug}` : "/events");
   if (needsStravaConnection(user, env.requireStrava)) redirect("/connect-strava");
-  const event = await db.event.findUnique({ where: { id: eventId }, select: { priceInr: true } });
+  const event = await db.event.findUnique({ where: { id: eventId }, select: { priceInr: true, minAge: true, startsAt: true } });
+  const age = event && ageProblem(user.dateOfBirth, event);
+  if (age) redirect(`/events/${slug}?error=${age}`);
   if (env.paymentsEnabled && event && event.priceInr > 0 && !(await hasPaidForEvent(user.id, eventId))) redirect(`/events/${slug}?error=payment_required`);
   const result = await register(eventId, user.id);
   if (result === "going" || result === "waitlist") void eventEmail(user.id, eventId, result);

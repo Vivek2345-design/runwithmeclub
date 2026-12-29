@@ -1,6 +1,7 @@
 // Open registration: sign-ups from an event's public form, with no account.
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
+import { ageProblem } from "./age";
 import { db } from "./db";
 import { env } from "./env";
 import { mail, sendEmail } from "./email";
@@ -45,7 +46,7 @@ export function entriesOpen(e: EventWindow, now = new Date()): boolean {
   return e.openForm && e.status === "PUBLISHED" && e.startsAt > now && (!e.registrationClosesAt || e.registrationClosesAt >= now);
 }
 
-export type EntryResult = { result: "ok"; id: string; token: string } | { result: "closed" | "full" | "duplicate" | "waiver"; id?: string };
+export type EntryResult = { result: "ok"; id: string; token: string } | { result: "closed" | "full" | "duplicate" | "waiver" | "underage"; id?: string };
 
 export async function registerEntry(eventId: string, d: EntryInput): Promise<EntryResult> {
   return db.$transaction(async (tx) => {
@@ -54,6 +55,7 @@ export async function registerEntry(eventId: string, d: EntryInput): Promise<Ent
     const e = await tx.event.findUnique({ where: { id: eventId } });
     if (!e || !entriesOpen(e)) return { result: "closed" as const };
     if (e.waiver && !d.waiverAccepted) return { result: "waiver" as const };
+    if (ageProblem(d.dateOfBirth ? parseEventDob(d.dateOfBirth) : null, e)) return { result: "underage" as const };
 
     const existing = await tx.eventEntry.findUnique({ where: { eventId_email: { eventId, email: d.email } } });
     if (existing && existing.status === "CONFIRMED") return { result: "duplicate" as const, id: existing.id };
