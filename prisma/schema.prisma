@@ -124,6 +124,7 @@ model Event {
   binaryGender         Boolean   @default(false)
   addonRequired        Boolean   @default(false)
   categoryLabel        String?
+  bannerUrl            String?
   registrationClosesAt DateTime?
   addonLabel           String?
   addonPriceInr        Int       @default(0)

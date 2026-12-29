@@ -27,7 +27,7 @@ async function load(slug: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const e = await load((await params).slug);
   if (!e || e.status === "DRAFT") return { title: "Event not found" };
-  return { title: e.title, description: e.description.slice(0, 155), alternates: { canonical: `/events/${e.slug}` } };
+  return { title: e.title, description: e.description.slice(0, 155), alternates: { canonical: `/events/${e.slug}` }, ...(e.bannerUrl ? { openGraph: { title: e.title, images: [new URL(e.bannerUrl, env.appUrl).toString()] } } : {}) };
 }
 
 export default async function EventPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
@@ -68,15 +68,26 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   return (
     <div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <div className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 48%), hsl(${(e.hue + 40) % 360} 75% 30%))` }}>
-        <svg className="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 200 C 150 40, 250 260, 420 120 S 680 20, 840 130" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>
-        <div className="container-x relative py-14">
-          <Link href="/events" className="text-sm text-white/80 hover:text-white">&larr; All events</Link>
-          <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/35 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/35 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/35 !text-white">Past event</span>}</div>
-          <h1 className="mt-3 max-w-3xl text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
-          <p className="mt-3 text-lg text-white/90">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
+      {e.bannerUrl ? (
+        <div className="container-x pt-6">
+          <Link href="/events" className="text-sm text-muted hover:text-ink">&larr; All events</Link>
+          {(e.status === "CANCELLED" || past) && <span className="badge badge-warn ml-3">{e.status === "CANCELLED" ? "Cancelled" : "Past event"}</span>}
+          {/* The banner carries the title and date, so it stands in for the heading block. Shown whole, never cropped. */}
+          <h1 className="sr-only">{e.title}, {fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)}</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={e.bannerUrl} alt={`${e.title} banner`} className="mt-3 h-auto w-full rounded-2xl" fetchPriority="high" />
         </div>
-      </div>
+      ) : (
+        <div className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 48%), hsl(${(e.hue + 40) % 360} 75% 30%))` }}>
+          <svg className="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 200 C 150 40, 250 260, 420 120 S 680 20, 840 130" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>
+          <div className="container-x relative py-14">
+            <Link href="/events" className="text-sm text-white/80 hover:text-white">&larr; All events</Link>
+            <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/35 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/35 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/35 !text-white">Past event</span>}</div>
+            <h1 className="mt-3 max-w-3xl text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
+            <p className="mt-3 text-lg text-white/90">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
+          </div>
+        </div>
+      )}
 
       <div className="container-x grid gap-8 py-10 lg:grid-cols-[1fr_22rem]">
         <div>

@@ -93,6 +93,8 @@ const eventSchema = z.object({
   addonPriceInr: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().int().min(0).max(100000)),
   waiver: optText(3000),
   categoryLabel: optText(80),
+  // A file shipped with the site (/banners/...) or a public https image.
+  bannerUrl: z.string().trim().max(500).regex(/^($|\/banners\/[\w.-]+$|https:\/\/\S+$)/, "Use an https:// image link.").optional().transform((v) => v || null),
   addonPaymentLink: z.string().trim().max(500).optional(),
   // Only the id is accepted (never pasted HTML); the page builds Razorpay's script tag itself.
   addonButtonId: z.string().trim().regex(/^(pl_[A-Za-z0-9]{6,30})?$/).optional(),
