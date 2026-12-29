@@ -7,7 +7,7 @@ import { RazorpayButton } from "@/components/RazorpayButton";
 import { Flash } from "@/components/ui";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { fmtDateLong, fmtTime, inr } from "@/lib/format";
+import { fmtDate, fmtDateLong, fmtTime, inr } from "@/lib/format";
 import { cancelEntry } from "../../register-actions";
 
 export const metadata: Metadata = { title: "Your registration", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -29,17 +29,17 @@ export default async function RegisteredPage({ params, searchParams }: { params:
     <div className="container-x max-w-xl py-12">
       <Flash ok={sp.ok} error={sp.error} />
       <div className="card">
-        <p className="eyebrow">{cancelled ? "Cancelled" : "You're registered"}</p>
+        <p className="eyebrow">{cancelled ? "Cancelled" : e.addonRequired && !x.addonPaid ? "Payment pending" : "You're registered"}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{e.title}</h1>
         <p className="mt-2 text-sm text-muted">{fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)} IST<br />{e.location}</p>
         {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand">Open in Google Maps</a>}
         <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
-          {([["Name", x.name], ["Email", x.email], ["Mobile", x.phone], ["Emergency contact", `${x.emergencyName}, ${x.emergencyPhone}`]] as const).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
+          {([["Name", x.name], ["Email", x.email], ["Mobile", x.phone], ...(x.dateOfBirth ? [["Date of birth", fmtDate(x.dateOfBirth)]] : []), ["Gender", x.gender], ...(e.categoryLabel ? [["Distance", e.categoryLabel]] : []), ...(x.emergencyName ? [["Emergency contact", `${x.emergencyName}, ${x.emergencyPhone}`]] : [])]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
         </dl>
         {e.addonLabel && !cancelled && (
           <div className="mt-4 border-t border-line pt-4">
             <p className="mb-2 text-sm"><b>{e.addonLabel}:</b> {x.addonPaid ? "paid ✓" : `${inr(e.addonPriceInr)}${x.addon ? ", not paid yet" : " (optional)"}`}</p>
-            {canPay && <PayButton purchase={{ kind: "ADDON", token }} label={`Pay ${inr(e.addonPriceInr)} for breakfast`} />}
+            {canPay && <PayButton purchase={{ kind: "ADDON", token }} label={`Pay ${inr(e.addonPriceInr)}`} />}
             {button && (
               <>
                 <RazorpayButton buttonId={button} />
@@ -48,7 +48,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
             )}
             {link && (
               <>
-                <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Pay {inr(e.addonPriceInr)} for breakfast</a>
+                <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Pay {inr(e.addonPriceInr)}</a>
                 <p className="mt-2 text-xs text-muted">On the payment page, use the same name, email and mobile number as above so we can match your payment. This page shows &ldquo;paid&rdquo; after the organisers confirm it.</p>
               </>
             )}

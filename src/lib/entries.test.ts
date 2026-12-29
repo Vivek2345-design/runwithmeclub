@@ -10,6 +10,7 @@ let db: typeof import("./db").db;
 let en: typeof import("./entries");
 let pay: typeof import("./payments");
 let draft: Awaited<ReturnType<typeof import("./db").db.event.findUnique>>;
+let series: typeof draft;
 
 beforeAll(async () => {
   setupTestSchema();
@@ -17,6 +18,7 @@ beforeAll(async () => {
   en = await import("./entries");
   pay = await import("./payments");
   draft = await db.event.findUnique({ where: { id: "evt_pagdandi_2026" } });
+  series = await db.event.findUnique({ where: { id: "evt_trail_s2e1" } });
 });
 afterAll(async () => db.$disconnect());
 
@@ -39,6 +41,13 @@ describe("the Pagdandi draft added by the migration", () => {
     expect(draft!.waiver).toContain("physically fit");
     expect(draft!.addonButtonId).toBe("pl_UAlkrjqTvacHf1");
     expect(draft!.addonPaymentLink).toBeNull();
+  });
+});
+
+describe("the trail series draft added by the migration", () => {
+  it("is a ₹300 draft on 2 January 2027 asking date of birth and Male/Female", async () => {
+    expect(series).toMatchObject({ status: "DRAFT", openForm: true, askDob: true, askEmergency: false, binaryGender: true, addonRequired: true, addonPriceInr: 300, priceInr: 300 });
+    expect(series!.startsAt.toISOString()).toBe("2027-01-02T01:05:00.000Z");
   });
 });
 
@@ -89,5 +98,25 @@ describe("breakfast payment", () => {
     expect((await pay.confirmAddonCheckout(r.token, "order_a", "pay_a", sig)).result).toBe("paid");
     expect((await db.eventEntry.findFirstOrThrow()).addonPaid).toBe(true);
     expect(await pay.startAddonPayment(r.token)).toHaveProperty("error");
+  });
+});
+
+describe("events with a compulsory fee and date of birth", () => {
+  const options = { askDob: true, askEmergency: false, binaryGender: true };
+  const form = { name: "Asha Rao", email: "t@x.com", phone: "9876543210", gender: "Female", dateOfBirth: "1990-04-02" };
+
+  it("asks only what the event needs", () => {
+    expect(en.entrySchemaFor(options).safeParse(form).success).toBe(true);
+    expect(en.entrySchemaFor(options).safeParse({ ...form, gender: "Other" }).success).toBe(false);
+    for (const dateOfBirth of [undefined, "", "2999-01-01", "1990-02-31"]) expect(en.entrySchemaFor(options).safeParse({ ...form, dateOfBirth }).success).toBe(false);
+  });
+  it("stores the date of birth and always includes the fee", async () => {
+    await newEvent({ askDob: true, askEmergency: false, binaryGender: true, addonRequired: true, waiver: null });
+    const data = en.entrySchemaFor(options).parse(form);
+    expect((await en.registerEntry(eventId, { ...data, addon: false, waiverAccepted: false })).result).toBe("ok");
+    const row = await db.eventEntry.findFirstOrThrow();
+    expect(row.addon).toBe(true);
+    expect(row.addonPaid).toBe(false);
+    expect(row.dateOfBirth?.toISOString().slice(0, 10)).toBe("1990-04-02");
   });
 });

@@ -6,7 +6,7 @@ import { Avatar, Flash } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { PayButton } from "@/components/PayButton";
 import { OpenRegistrationForm } from "@/components/OpenRegistrationForm";
-import { GENDERS, entriesOpen } from "@/lib/entries";
+import { entriesOpen, gendersFor } from "@/lib/entries";
 import { registerForEvent } from "./register-actions";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -88,10 +88,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="btn mt-4"><MapPin size={16} /> Open in Google Maps</a>}
           {form && (
             <section id="register" className="card mt-10 scroll-mt-24">
-              <h2 className="mb-1 text-xl font-bold">Register for free</h2>
+              <h2 className="mb-1 text-xl font-bold">{e.addonRequired ? "Register" : "Register for free"}</h2>
               {e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
               {formOpen && !formFull ? (
-                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={GENDERS} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)}
+                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)}
                   defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>
@@ -118,6 +118,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             <ul className="space-y-3 text-sm">
               <li className="flex gap-3"><Clock size={18} className="mt-0.5 shrink-0 text-brand" /><span>{fmtDateLong(e.startsAt)}<br /><span className="text-muted">{fmtTime(e.startsAt)}{e.endsAt ? ` to ${fmtTime(e.endsAt)}` : ""} IST</span></span></li>
               <li className="flex gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.location}</span></li>
+              {e.categoryLabel ? <li className="flex gap-3"><Route size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.categoryLabel}</span></li> : null}
               {e.distanceKm ? <li className="flex gap-3"><Route size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.distanceKm} km</span></li> : null}
               <li className="flex gap-3"><IndianRupee size={18} className="mt-0.5 shrink-0 text-brand" /><span>{inr(e.priceInr)}</span></li>
               {form ? (

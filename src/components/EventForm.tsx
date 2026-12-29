@@ -29,10 +29,16 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
       </Field>
       <fieldset className="space-y-3 rounded-xl border border-line p-4">
         <legend className="px-1 text-sm font-bold">Registration form</legend>
-        <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="openForm" defaultChecked={e?.openForm} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" /><span><b>Open registration (no account needed)</b><br /><span className="text-muted">Collects name, email, mobile, gender and emergency contact on the event page. The fee field above is not used.</span></span></label>
+        <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="openForm" defaultChecked={e?.openForm} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" /><span><b>Open registration (no account needed)</b><br /><span className="text-muted">Collects name, email, mobile and gender on the event page, plus what you tick below. To charge a fee, enter it under Paid add-on and tick Payment is compulsory.</span></span></label>
+        <div className="grid gap-2 text-sm sm:grid-cols-2">
+          {([["askDob", "Ask date of birth", e?.askDob ?? false], ["askEmergency", "Ask emergency contact", e?.askEmergency ?? true], ["binaryGender", "Gender: Male / Female only", e?.binaryGender ?? false], ["addonRequired", "Payment is compulsory", e?.addonRequired ?? false]] as const).map(([n, l, on]) => (
+            <label key={n} className="flex items-center gap-2"><input type="checkbox" name={n} defaultChecked={on} className="h-4 w-4 accent-[var(--brand)]" />{l}</label>
+          ))}
+        </div>
+        <Field label="Distance / category (optional)" htmlFor="categoryLabel"><input id="categoryLabel" name="categoryLabel" className="input" maxLength={80} placeholder="8–10 km Run/Trek" defaultValue={e?.categoryLabel ?? ""} /></Field>
         <Field label="Registrations close (IST)" htmlFor="registrationClosesAt"><input id="registrationClosesAt" name="registrationClosesAt" type="datetime-local" className="input" defaultValue={e?.registrationClosesAt ? toIstInput(e.registrationClosesAt) : ""} /></Field>
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <Field label="Paid add-on (optional)" htmlFor="addonLabel"><input id="addonLabel" name="addonLabel" className="input" maxLength={120} placeholder="Breakfast" defaultValue={e?.addonLabel ?? ""} /></Field>
+          <Field label="Fee or paid add-on (optional)" htmlFor="addonLabel"><input id="addonLabel" name="addonLabel" className="input" maxLength={120} placeholder="Breakfast" defaultValue={e?.addonLabel ?? ""} /></Field>
           <Field label="Add-on price (₹)" htmlFor="addonPriceInr"><input id="addonPriceInr" name="addonPriceInr" type="number" min="0" className="input" defaultValue={e?.addonPriceInr ?? 0} /></Field>
         </div>
         <Field label="Add-on payment link (optional)" htmlFor="addonPaymentLink" hint="For example a Razorpay Payment Link. Used only while no payment gateway keys are set. Mark those payments as paid yourself."><input id="addonPaymentLink" name="addonPaymentLink" inputMode="url" className="input" maxLength={500} placeholder="https://rzp.io/..." defaultValue={e?.addonPaymentLink ?? ""} /></Field>

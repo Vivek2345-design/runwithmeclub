@@ -10,8 +10,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (e.openForm) {
     const entries = await db.eventEntry.findMany({ where: { eventId: e.id }, orderBy: { createdAt: "asc" } });
     const body = toCsv([
-      ["Name", "Email", "Mobile", "Gender", "Emergency contact", "Emergency number", "Opted add-on", "Add-on paid", "Status", "Registered at"],
-      ...entries.map((x) => [x.name, x.email, x.phone, x.gender, x.emergencyName, x.emergencyPhone, x.addon ? "Yes" : "No", x.addonPaid ? "Yes" : "No", x.status, x.createdAt.toISOString()]),
+      ["Name", "Email", "Mobile", "Date of birth", "Gender", "Emergency contact", "Emergency number", "Opted add-on", "Add-on paid", "Status", "Registered at"],
+      ...entries.map((x) => [x.name, x.email, x.phone, x.dateOfBirth?.toISOString().slice(0, 10), x.gender, x.emergencyName, x.emergencyPhone, x.addon ? "Yes" : "No", x.addonPaid ? "Yes" : "No", x.status, x.createdAt.toISOString()]),
     ]);
     return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${e.slug}-registrations.csv"` } });
   }

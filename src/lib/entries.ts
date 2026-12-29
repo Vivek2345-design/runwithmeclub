@@ -5,19 +5,39 @@ import { db } from "./db";
 import { env } from "./env";
 import { mail, sendEmail } from "./email";
 import { fmtDateLong, fmtTime, inr } from "./format";
-import { fields } from "./member-fields";
+import { ageOn, fields } from "./member-fields";
 
 export const GENDERS = ["Female", "Male", "Other", "Prefer not to say"] as const;
 
-export const entrySchema = z.object({
-  name: z.string().trim().min(2, "Enter your full name.").max(80),
-  email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(254),
-  phone: fields.phone,
-  gender: z.enum(GENDERS, { message: "Choose your gender." }),
-  emergencyName: z.string().trim().min(2, "Enter your emergency contact's name.").max(80),
-  emergencyPhone: z.string().trim().max(30).pipe(fields.phone),
-});
-export type EntryInput = z.infer<typeof entrySchema> & { addon: boolean; waiverAccepted: boolean };
+export type FormOptions = { askDob: boolean; askEmergency: boolean; binaryGender: boolean };
+
+export const gendersFor = (o: { binaryGender: boolean }): readonly string[] => (o.binaryGender ? ["Male", "Female"] : GENDERS);
+
+/** A real, past date for someone aged 3 to 100 (events are open to children brought by their families). */
+export function parseEventDob(v: string, now = new Date()): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const d = new Date(`${v}T00:00:00.000Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return null;
+  const age = ageOn(d, now);
+  return age >= 3 && age <= 100 ? d : null;
+}
+
+/** The fields an event's form requires. Questions that are switched off are ignored, not stored. */
+export function entrySchemaFor(o: FormOptions) {
+  const ignored = z.unknown().optional().transform(() => "");
+  return z.object({
+    name: z.string().trim().min(2, "Enter your full name.").max(80),
+    email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(254),
+    phone: fields.phone,
+    gender: z.string({ message: "Choose your gender." }).refine((v) => gendersFor(o).includes(v), "Choose your gender."),
+    dateOfBirth: o.askDob ? z.string({ message: "Enter your date of birth." }).refine((v) => parseEventDob(v) !== null, "Enter a valid date of birth.") : ignored,
+    emergencyName: o.askEmergency ? z.string({ message: "Enter your emergency contact's name." }).trim().min(2, "Enter your emergency contact's name.").max(80) : ignored,
+    emergencyPhone: o.askEmergency ? z.string({ message: "Enter their number." }).trim().max(30).pipe(fields.phone) : ignored,
+  });
+}
+
+export const entrySchema = entrySchemaFor({ askDob: false, askEmergency: true, binaryGender: false });
+export type EntryInput = Omit<z.infer<typeof entrySchema>, "dateOfBirth"> & { dateOfBirth?: string; addon: boolean; waiverAccepted: boolean };
 
 type EventWindow = { openForm: boolean; status: string; startsAt: Date; registrationClosesAt: Date | null };
 
@@ -40,8 +60,8 @@ export async function registerEntry(eventId: string, d: EntryInput): Promise<Ent
     if (e.capacity !== null && (await tx.eventEntry.count({ where: { eventId, status: "CONFIRMED" } })) >= e.capacity) return { result: "full" as const };
 
     const data = {
-      name: d.name, email: d.email, phone: d.phone, gender: d.gender, emergencyName: d.emergencyName, emergencyPhone: d.emergencyPhone,
-      addon: Boolean(e.addonLabel) && (d.addon || Boolean(existing?.addonPaid)), waiverAcceptedAt: e.waiver ? new Date() : null,
+      name: d.name, email: d.email, phone: d.phone, gender: d.gender, dateOfBirth: d.dateOfBirth ? parseEventDob(d.dateOfBirth) : null, emergencyName: d.emergencyName, emergencyPhone: d.emergencyPhone,
+      addon: Boolean(e.addonLabel) && (e.addonRequired || d.addon || Boolean(existing?.addonPaid)), waiverAcceptedAt: e.waiver ? new Date() : null,
       status: "CONFIRMED", token: randomBytes(24).toString("base64url"),
     };
     const row = existing
@@ -58,6 +78,6 @@ export async function entryEmail(entryId: string) {
   const e = x.event;
   const url = `${env.appUrl}/events/${e.slug}/registered/${x.token}`;
   const addon = !x.addon ? "" : x.addonPaid ? `\n\n${e.addonLabel}: paid.` : `\n\n${e.addonLabel}: ${inr(e.addonPriceInr)}, not paid yet.${!env.paymentsEnabled && e.addonButtonId ? "\nPay from your registration page using the button below." : !env.paymentsEnabled && e.addonPaymentLink ? `\nPay here, using the same name and mobile number: ${e.addonPaymentLink}` : ""}`;
-  const body = `Hi ${x.name.split(" ")[0]},\n\nYou're registered for ${e.title}.\n\n${fmtDateLong(e.startsAt)}, ${fmtTime(e.startsAt)} IST\n${e.location}${e.mapUrl ? `\nMap: ${e.mapUrl}` : ""}${addon}\n\nUse the button below to see your registration. Keep this link private.`;
+  const body = `Hi ${x.name.split(" ")[0]},\n\n${e.addonRequired && !x.addonPaid ? `Your registration for ${e.title} is saved. It is confirmed once your payment is received.` : `You're registered for ${e.title}.`}\n\n${fmtDateLong(e.startsAt)}, ${fmtTime(e.startsAt)} IST\n${e.location}${e.mapUrl ? `\nMap: ${e.mapUrl}` : ""}${addon}\n\nUse the button below to see your registration. Keep this link private.`;
   return sendEmail(mail(x.email, `Registered: ${e.title}`, body, { label: "View my registration", url }));
 }

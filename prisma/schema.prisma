@@ -118,6 +118,12 @@ model Event {
   notifiedAt    DateTime?
   // Open registration: anyone can sign up with a short form, no account needed
   openForm             Boolean   @default(false)
+  // What the open form asks, and whether the add-on is really a compulsory participation fee
+  askDob               Boolean   @default(false)
+  askEmergency         Boolean   @default(true)
+  binaryGender         Boolean   @default(false)
+  addonRequired        Boolean   @default(false)
+  categoryLabel        String?
   registrationClosesAt DateTime?
   addonLabel           String?
   addonPriceInr        Int       @default(0)
@@ -288,6 +294,7 @@ model EventEntry {
   email            String
   phone            String
   gender           String
+  dateOfBirth      DateTime?
   emergencyName    String
   emergencyPhone   String
   addon            Boolean  @default(false)

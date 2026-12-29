@@ -4,11 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { rateLimited } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { entryEmail, entrySchema, registerEntry } from "@/lib/entries";
+import { entryEmail, entrySchemaFor, registerEntry } from "@/lib/entries";
 
 export type RegisterState = { errors: Record<string, string>; values: Record<string, string> } | null;
 
-const KEEP = ["name", "email", "phone", "gender", "emergencyName", "emergencyPhone", "addon", "waiver"];
+const KEEP = ["name", "email", "phone", "gender", "dateOfBirth", "emergencyName", "emergencyPhone", "addon", "waiver"];
 
 export async function registerForEvent(eventId: string, _prev: RegisterState, formData: FormData): Promise<RegisterState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
@@ -16,7 +16,9 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
   const fail = (errors: Record<string, string>) => ({ errors, values });
   if (raw.website) return fail({ _form: "Something went wrong." }); // honeypot
 
-  const parsed = entrySchema.safeParse(raw);
+  const options = await db.event.findUnique({ where: { id: eventId }, select: { askDob: true, askEmergency: true, binaryGender: true } });
+  if (!options) return fail({ _form: "Registration for this event is closed." });
+  const parsed = entrySchemaFor(options).safeParse(raw);
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const i of parsed.error.issues) errors[String(i.path[0])] ??= i.message;
@@ -38,8 +40,8 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
   if (r.result !== "ok") return fail({ _form: "Something went wrong." });
 
   void entryEmail(r.id);
-  const e = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { slug: true } });
-  redirect(`/events/${e.slug}/registered/${r.token}?ok=registered`);
+  const e = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { slug: true, addonRequired: true } });
+  redirect(`/events/${e.slug}/registered/${r.token}?ok=${e.addonRequired ? "pay_to_confirm" : "registered"}`);
 }
 
 export async function cancelEntry(token: string) {
