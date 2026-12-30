@@ -133,3 +133,14 @@ describe("minimum age", () => {
     expect((await en.registerEntry(eventId, { ...data, dateOfBirth: "2011-01-02", ...extra })).result).toBe("ok");
   });
 });
+
+describe("unpaid attempts at a paid event", () => {
+  it("do not block trying again or take up a slot", async () => {
+    await newEvent({ addonRequired: true, capacity: 1, waiver: null });
+    expect((await en.registerEntry(eventId, person())).result).toBe("ok");
+    expect((await en.registerEntry(eventId, person())).result).toBe("ok");
+    expect(await db.eventEntry.count()).toBe(1);
+    await db.eventEntry.updateMany({ data: { addonPaid: true } });
+    expect((await en.registerEntry(eventId, person())).result).toBe("duplicate");
+  });
+});

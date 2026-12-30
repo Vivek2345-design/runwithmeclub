@@ -47,7 +47,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const t = EVENT_TYPES[e.type] ?? EVENT_TYPES.GROUP_RUN;
   // Open registration: a form on this page, no account. Names of people signing up this way are never listed.
   const form = e.openForm && !e.registrationUrl;
-  const taken = form ? await db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED" } }) : 0;
+  const taken = form ? await db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } }) : 0;
   const formOpen = form && entriesOpen(e);
   const formFull = form && e.capacity !== null && taken >= e.capacity;
 

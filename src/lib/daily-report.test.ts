@@ -28,9 +28,9 @@ describe("daily registration report", () => {
   it("counts by the Indian calendar day", async () => {
     const r = (await report.buildReport("2026-12-29"))!;
     expect(r.body).toContain("Registered: 2");
-    expect(r.body).toContain("Awaiting payment: 1");
     expect(r.body).toContain("2 paid, ₹600");
-    expect(r.body).toContain("- justAfterMidnight (paid)\n- unpaid (not paid)");
+    expect(r.body).toContain("- justAfterMidnight (paid)");
+    expect(r.body).not.toContain("unpaid");
     expect(r.body).not.toContain("nextDay");
   });
   it("has nothing to say once the events are over", async () => {

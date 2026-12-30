@@ -31,12 +31,11 @@ export async function buildReport(day: string): Promise<{ subject: string; body:
     if (e.openForm) {
       const done = e.entries.filter((x) => !e.addonRequired || x.addonPaid);
       lines = [`Registered: ${done.length}${e.capacity ? ` of ${e.capacity}` : ""}`];
-      if (e.addonRequired) lines.push(`Awaiting payment: ${e.entries.length - done.length}`);
       if (e.addonLabel) {
         const paid = e.entries.filter((x) => x.addonPaid).length;
         lines.push(`${e.addonLabel}: ${paid} paid, ${inr(paid * e.addonPriceInr)}`);
       }
-      fresh = e.entries.filter((x) => isNew(x.createdAt)).map((x) => `- ${x.name}${e.addonLabel && x.addon ? (x.addonPaid ? " (paid)" : " (not paid)") : ""}`);
+      fresh = done.filter((x) => isNew(x.createdAt)).map((x) => `- ${x.name}${e.addonLabel && x.addon ? (x.addonPaid ? " (paid)" : " (not paid)") : ""}`);
     } else {
       const going = e.registrations.filter((r) => r.status === "GOING");
       lines = [`Registered: ${going.length}${e.capacity ? ` of ${e.capacity}` : ""}`];

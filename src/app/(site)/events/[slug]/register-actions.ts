@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { rateLimited } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import { entryEmail, entrySchemaFor, registerEntry } from "@/lib/entries";
 
 export type RegisterState = { errors: Record<string, string>; values: Record<string, string> } | null;
@@ -41,8 +42,9 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
   }
   if (r.result !== "ok") return fail({ _form: "Something went wrong." });
 
-  void entryEmail(r.id);
   const e = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { slug: true, addonRequired: true } });
+  // With online checkout, nothing is confirmed (or emailed) until the money arrives; the receipt is the confirmation.
+  if (!(e.addonRequired && env.paymentsEnabled)) void entryEmail(r.id);
   redirect(`/events/${e.slug}/registered/${r.token}?ok=${e.addonRequired ? "pay_to_confirm" : "registered"}`);
 }
 

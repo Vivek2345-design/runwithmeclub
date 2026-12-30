@@ -80,6 +80,7 @@ export async function startAddonPayment(token: string): Promise<(Checkout & { pr
   if (x.addonPaid) return { error: "You've already paid for this." };
   const closes = x.event.registrationClosesAt ?? x.event.startsAt;
   if (x.event.status !== "PUBLISHED" || closes < new Date()) return { error: "Payments for this event are closed." };
+  if (x.event.addonRequired && x.event.capacity !== null && (await db.eventEntry.count({ where: { eventId: x.eventId, status: "CONFIRMED", addonPaid: true } })) >= x.event.capacity) return { error: "Sorry, all slots are filled." };
   const amountPaise = x.event.addonPriceInr * 100;
   const description = `${x.event.addonLabel} - ${x.event.title}`;
   try {

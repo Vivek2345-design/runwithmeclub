@@ -58,8 +58,10 @@ export async function registerEntry(eventId: string, d: EntryInput): Promise<Ent
     if (ageProblem(d.dateOfBirth ? parseEventDob(d.dateOfBirth) : null, e)) return { result: "underage" as const };
 
     const existing = await tx.eventEntry.findUnique({ where: { eventId_email: { eventId, email: d.email } } });
-    if (existing && existing.status === "CONFIRMED") return { result: "duplicate" as const, id: existing.id };
-    if (e.capacity !== null && (await tx.eventEntry.count({ where: { eventId, status: "CONFIRMED" } })) >= e.capacity) return { result: "full" as const };
+    // An unpaid attempt at a paid event is not a registration, so the person can simply start again.
+    const paidUp = existing && (!e.addonRequired || existing.addonPaid);
+    if (existing && existing.status === "CONFIRMED" && paidUp) return { result: "duplicate" as const, id: existing.id };
+    if (e.capacity !== null && (await tx.eventEntry.count({ where: { eventId, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } })) >= e.capacity) return { result: "full" as const };
 
     const data = {
       name: d.name, email: d.email, phone: d.phone, gender: d.gender, dateOfBirth: d.dateOfBirth ? parseEventDob(d.dateOfBirth) : null, emergencyName: d.emergencyName, emergencyPhone: d.emergencyPhone,

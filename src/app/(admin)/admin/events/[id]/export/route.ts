@@ -8,7 +8,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const e = await db.event.findUnique({ where: { id: (await params).id }, include: { registrations: { where: { status: { in: ["GOING", "WAITLIST"] } }, orderBy: { createdAt: "asc" }, include: { user: true } } } });
   if (!e) return new Response("Not found", { status: 404 });
   if (e.openForm) {
-    const entries = await db.eventEntry.findMany({ where: { eventId: e.id }, orderBy: { createdAt: "asc" } });
+    const entries = await db.eventEntry.findMany({ where: { eventId: e.id, ...(e.addonRequired ? { addonPaid: true } : {}) }, orderBy: { createdAt: "asc" } });
     const body = toCsv([
       ["Name", "Email", "Mobile", "Date of birth", "Gender", "Emergency contact", "Emergency number", "Opted add-on", "Add-on paid", "Status", "Registered at"],
       ...entries.map((x) => [x.name, x.email, x.phone, x.dateOfBirth?.toISOString().slice(0, 10), x.gender, x.emergencyName, x.emergencyPhone, x.addon ? "Yes" : "No", x.addonPaid ? "Yes" : "No", x.status, x.createdAt.toISOString()]),

@@ -34,7 +34,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
       {/* Checks for the payment confirmation so the page updates by itself. */}
       <AutoRefresh active={awaiting} />
       <div className="card">
-        <p className="eyebrow">{cancelled ? "Cancelled" : awaiting ? "Complete your payment to register" : "You're registered"}</p>
+        <p className="eyebrow">{cancelled ? "Cancelled" : awaiting ? "Last step: payment" : "You're registered"}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{e.title}</h1>
         <p className="mt-2 text-sm text-muted">{fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)} IST<br />{e.location}</p>
         {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand">Open in Google Maps</a>}
@@ -43,8 +43,9 @@ export default async function RegisteredPage({ params, searchParams }: { params:
         </dl>
         {e.addonLabel && !cancelled && (
           <div className="mt-4 border-t border-line pt-4">
-            <p className="mb-2 text-sm"><b>{e.addonLabel}:</b> {x.addonPaid ? "paid ✓" : `${inr(e.addonPriceInr)}${x.addon ? ", not paid yet" : " (optional)"}`}</p>
-            {canPay && <PayButton purchase={{ kind: "ADDON", token }} label={`Pay ${inr(e.addonPriceInr)}`} />}
+            <p className="mb-2 text-sm"><b>{e.addonLabel}:</b> {x.addonPaid ? "paid ✓" : `${inr(e.addonPriceInr)}${e.addonRequired ? "" : x.addon ? ", not paid yet" : " (optional)"}`}</p>
+            {canPay && <PayButton purchase={{ kind: "ADDON", token }} label={awaiting ? `Pay ${inr(e.addonPriceInr)} and register` : `Pay ${inr(e.addonPriceInr)}`} autoStart={awaiting && sp.ok === "pay_to_confirm"} />}
+            {canPay && awaiting && <p className="mt-2 text-xs text-muted">UPI, cards and net banking, secured by Razorpay. Your place is confirmed as soon as the payment goes through.</p>}
             {button && (
               <>
                 <RazorpayButton buttonId={button} />
@@ -63,7 +64,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Link href={`/events/${e.slug}`} className="btn">Back to event</Link>
-        {!cancelled && e.startsAt > new Date() && <form action={cancelEntry.bind(null, token)}><ConfirmButton message="Cancel your registration? A paid add-on is not refunded automatically.">Cancel registration</ConfirmButton></form>}
+        {!cancelled && !awaiting && e.startsAt > new Date() && <form action={cancelEntry.bind(null, token)}><ConfirmButton message="Cancel your registration? A paid add-on is not refunded automatically.">Cancel registration</ConfirmButton></form>}
       </div>
     </div>
   );

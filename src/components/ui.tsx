@@ -81,7 +81,7 @@ const MESSAGES: Record<string, string> = {
   payment_required: "This is a paid event. Please pay to register.",
   payment_refund: "We received your payment but couldn't complete the booking. The club will contact you about a refund.",
   registered: "You're registered! We've emailed you the details.",
-  pay_to_confirm: "One step left: pay below to complete your registration.",
+  pay_to_confirm: "One step left: complete the payment to register.",
   report_sent: "Today's registration report has been emailed.",
   report_nothing: "There is no published upcoming event to report on.",
   report_failed: "The report email could not be sent. Check the email settings (RESEND_API_KEY).",

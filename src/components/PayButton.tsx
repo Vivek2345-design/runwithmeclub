@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { confirmPayment, startCheckout } from "@/app/payments-actions";
 
 type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -23,7 +23,7 @@ function loadCheckout(): Promise<boolean> {
 }
 
 /** Starts a payment with PhonePe or Razorpay. Card and UPI details go to the gateway and never touch this site. */
-export function PayButton({ purchase, label, className = "btn btn-primary w-full" }: { purchase: { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" } | { kind: "ADDON"; token: string }; label: string; className?: string }) {
+export function PayButton({ purchase, label, className = "btn btn-primary w-full", autoStart = false }: { purchase: { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" } | { kind: "ADDON"; token: string }; label: string; className?: string; autoStart?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,6 +60,19 @@ export function PayButton({ purchase, label, className = "btn btn-primary w-full
       fail("Something went wrong. Please try again.");
     }
   }
+
+  // Straight from the registration form: open the payment window without another click.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoStart) return;
+    const t = setTimeout(() => {
+      if (started.current) return;
+      started.current = true;
+      void pay();
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
 
   return (
     <div>
