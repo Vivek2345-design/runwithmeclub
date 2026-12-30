@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { entryEmail, entrySchemaFor, registerEntry } from "@/lib/entries";
 
-export type RegisterState = { errors: Record<string, string>; values: Record<string, string> } | null;
+export type RegisterState = { errors: Record<string, string>; values: Record<string, string>; pay?: string } | null;
 
 const KEEP = ["name", "email", "phone", "gender", "dateOfBirth", "emergencyName", "emergencyPhone", "addon", "waiver"];
 
@@ -45,6 +45,8 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
   const e = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { slug: true, addonRequired: true } });
   // With online checkout, nothing is confirmed (or emailed) until the money arrives; the receipt is the confirmation.
   if (!(e.addonRequired && env.paymentsEnabled)) void entryEmail(r.id);
+  // Paid online: stay on the event page and let the form open the payment window over it.
+  if (e.addonRequired && env.paymentsEnabled) return { errors: {}, values: Object.fromEntries(KEEP.map((k) => [k, String(raw[k] ?? "")])), pay: r.token };
   redirect(`/events/${e.slug}/registered/${r.token}?ok=${e.addonRequired ? "pay_to_confirm" : "registered"}`);
 }
 

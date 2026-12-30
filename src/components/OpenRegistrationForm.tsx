@@ -1,5 +1,6 @@
 "use client";
 
+import { PayButton } from "./PayButton";
 import { useActionState } from "react";
 import type { RegisterState } from "@/app/(site)/events/[slug]/register-actions";
 import { Field } from "./ui";
@@ -50,7 +51,7 @@ export function OpenRegistrationForm({
         <legend className="label">Your registration</legend>
         {category && <p className="rounded-xl border border-line p-3 text-sm"><b>Distance:</b> {category}</p>}
         {addonRequired && addonLabel ? (
-          <p className="rounded-xl border border-line p-3 text-sm"><input type="hidden" name="addon" value="yes" /><b>{addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "Pay on the next page. Your registration is complete only after payment." : "Online payment isn't switched on yet. Please pay the organisers."}</span></p>
+          <p className="rounded-xl border border-line p-3 text-sm"><input type="hidden" name="addon" value="yes" /><b>{addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "UPI, cards and net banking. Your registration is complete once you've paid." : "Online payment isn't switched on yet. Please pay the organisers."}</span></p>
         ) : <p className="rounded-xl border border-line p-3 text-sm"><b>I am participating:</b> free</p>}
         {!addonRequired && addonLabel && (
           <label className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm">
@@ -68,7 +69,14 @@ export function OpenRegistrationForm({
         </div>
       )}
       <div className="hidden" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
-      <button type="submit" className="btn btn-primary btn-lg w-full" disabled={pending} aria-busy={pending}>{pending ? "Registering…" : addonRequired && canPayOnline ? "Continue to payment" : "Register"}</button>
+      {state?.pay ? (
+        <div className="space-y-2">
+          <PayButton purchase={{ kind: "ADDON", token: state.pay }} label={`Pay ₹${addonPrice} and register`} className="btn btn-primary btn-lg w-full" autoStart />
+          <button type="submit" className="btn w-full" disabled={pending} aria-busy={pending}>{pending ? "Saving…" : "I changed my details"}</button>
+        </div>
+      ) : (
+        <button type="submit" className="btn btn-primary btn-lg w-full" disabled={pending} aria-busy={pending}>{pending ? "Please wait…" : addonRequired && canPayOnline ? `Pay ₹${addonPrice} and register` : "Register"}</button>
+      )}
       <p className="text-xs text-muted">We use these details to run this event and contact you{askEmergency ? " or your emergency contact" : ""}. See our <a href="/privacy" className="underline" target="_blank">privacy policy</a>.</p>
     </form>
   );
