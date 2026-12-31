@@ -1,5 +1,6 @@
 import { Calendar, Clock, ExternalLink, MapPin, Route, Users } from "lucide-react";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { EVENT_TYPES, fmtDay, fmtMonth, fmtTime, fmtWeekday, inr } from "@/lib/format";
 import { Badge } from "./ui";
 
@@ -17,12 +18,12 @@ export function EventCard({ e }: { e: EventLike }) {
   const openForm = Boolean(e.openForm) && !external;
   const full = !external && !openForm && e.capacity !== null && going >= e.capacity;
   return (
-    <Link href={`/events/${e.slug}`} className="card hover-lift group flex flex-col overflow-hidden !p-0">
-      <div
-        className="relative flex h-28 items-end justify-between p-4 text-white"
-        style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 52%), hsl(${(e.hue + 35) % 360} 80% 38%))` }}
-      >
-        <svg className="absolute inset-0 h-full w-full opacity-25" viewBox="0 0 300 112" preserveAspectRatio="none" aria-hidden="true">
+    <Link href={`/events/${e.slug}`} transitionTypes={["nav-forward"]} className="card grow-card group flex flex-col overflow-hidden !p-0">
+      {/* The coloured top grows into the heading of the event's page. */}
+      <ViewTransition name={`event-${e.slug}`} share="grow" default="none">
+      <div className="relative flex h-28 items-end justify-between overflow-hidden p-4 text-white">
+        <div className="grow-art absolute inset-0" style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 52%), hsl(${(e.hue + 35) % 360} 80% 38%))` }} />
+        <svg className="grow-art absolute inset-0 h-full w-full opacity-25" viewBox="0 0 300 112" preserveAspectRatio="none" aria-hidden="true">
           <path d="M-10 90 C 50 20, 90 110, 150 50 S 250 10, 320 60" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
         <div className="relative rounded-xl bg-white px-3 py-1.5 text-center text-[#12161c] shadow">
@@ -31,6 +32,7 @@ export function EventCard({ e }: { e: EventLike }) {
         </div>
         <span className="badge relative !bg-black/35 !text-white backdrop-blur">{t.label}</span>
       </div>
+      </ViewTransition>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-lg font-bold leading-snug group-hover:text-brand">{e.title}</h3>
         <ul className="mt-3 space-y-1.5 text-sm text-muted">

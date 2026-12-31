@@ -8,6 +8,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
+import { useGlide } from "./motion";
+import { Spinner, Tick } from "./ui";
 
 const ICONS = {
   dashboard: LayoutDashboard, activity: Activity, calendar: CalendarDays, plan: ClipboardList, events: Footprints, trophy: Trophy,
@@ -19,17 +21,21 @@ export type NavItem = { href: string; label: string; icon: IconKey; exact?: bool
 
 export function NavLinks({ items }: { items: NavItem[] }) {
   const path = usePathname();
+  const isActive = (it: NavItem) => (it.exact ? path === it.href : path === it.href || path.startsWith(it.href + "/"));
+  const { box, mark } = useGlide(items.find(isActive)?.href ?? null);
   return (
-    <nav className="flex flex-col gap-0.5" aria-label="Main">
+    <nav ref={box} className="glide flex flex-col gap-0.5" aria-label="Main">
+      <span ref={mark} className="glide-pill glide-block" aria-hidden="true" />
       {items.map((it) => {
         const Icon = ICONS[it.icon];
-        const active = it.exact ? path === it.href : path === it.href || path.startsWith(it.href + "/");
+        const active = isActive(it);
         return (
           <Link
             key={it.href}
             href={it.href}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+            data-active={active ? "" : undefined}
+            className={`glide-item relative z-[1] flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
               active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface-2 hover:text-ink"
             }`}
           >
@@ -71,8 +77,8 @@ export function AppFrame({ sidebar, topLabel, children }: { sidebar: React.React
         </header>
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-            <button className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-label="Close menu" />
-            <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-2xl">
+            <button className="backdrop-in absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-label="Close menu" />
+            <div className="drawer-in absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-2xl">
               <button className="btn btn-ghost btn-sm absolute right-2 top-2" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
               {sidebar}
             </div>
@@ -100,8 +106,16 @@ export function ThemeToggle() {
   const dark = useSyncExternalStore(subscribeTheme, isDark, () => false);
   function toggle() {
     const next = dark ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    try { localStorage.setItem("theme", next); } catch {}
+    const apply = () => {
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch {}
+    };
+    // Curtain: the new theme drops over the old one, where the browser can do it.
+    const doc = document as unknown as { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+    if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return apply();
+    const root = document.documentElement;
+    root.setAttribute("data-curtain", "");
+    void doc.startViewTransition(apply).finished.finally(() => root.removeAttribute("data-curtain"));
   }
   return (
     <button type="button" onClick={toggle} className="btn btn-ghost btn-sm" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} suppressHydrationWarning>
@@ -114,7 +128,7 @@ export function SubmitButton({ children, className = "btn btn-primary", pendingT
   const { pending } = useFormStatus();
   return (
     <button type="submit" className={className} disabled={pending} aria-busy={pending}>
-      {pending ? (pendingText ?? "Working…") : children}
+      {pending ? <><Spinner />{pendingText ?? "Working…"}</> : children}
     </button>
   );
 }
@@ -131,6 +145,7 @@ export function ConfirmButton({ children, message, className = "btn btn-danger b
         if (!confirm(message)) e.preventDefault();
       }}
     >
+      {pending && <Spinner />}
       {children}
     </button>
   );
@@ -146,7 +161,7 @@ export function SiteMenu({ children }: { children: React.ReactNode }) {
       <button className="btn btn-sm md:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
         {open ? <X size={18} /> : <Menu size={18} />}
       </button>
-      {open && <div className="absolute inset-x-0 top-full border-b border-line bg-surface p-4 shadow-lg md:hidden">{children}</div>}
+      {open && <div className="curtain-down absolute inset-x-0 top-full border-b border-line bg-surface p-4 shadow-lg md:hidden">{children}</div>}
     </>
   );
 }
@@ -161,7 +176,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
         try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch {}
       }}
     >
-      {done ? "Copied" : label}
+      {done ? <><Tick size={15} />Copied</> : label}
     </button>
   );
 }

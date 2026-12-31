@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { NewEventPopupLoader } from "@/components/NewEventPopupLoader";
 import { SiteMenu, ThemeToggle } from "@/components/client";
+import { NavBar, PageSlide, ScrollHeader } from "@/components/motion";
 import { BRAND, CONTACT_EMAIL, LEGAL_ENTITY } from "@/lib/brand";
 import { getUser } from "@/lib/session";
 
@@ -27,27 +28,28 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   );
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur">
-        <div className="container-x relative flex h-16 items-center justify-between gap-4">
-          <Link href="/" aria-label={`${BRAND} home`}><Logo /></Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">{links}</nav>
+      <ScrollHeader>
+        <div className="header-row container-x relative flex items-center justify-between gap-4">
+          <Link href="/" aria-label={`${BRAND} home`} className="header-logo"><Logo /></Link>
+          <NavBar items={NAV} />
+          {/* Phones have room for one button beside the menu, so the theme switch moves into the menu there. */}
           <div className="flex items-center gap-2">
-            <ThemeToggle />
+            <span className="hidden sm:inline-flex"><ThemeToggle /></span>
             {user ? (
-              <Link href="/dashboard" className="btn btn-primary btn-sm">My dashboard</Link>
+              <Link href="/dashboard" className="btn btn-primary btn-sm"><span><span className="hidden sm:inline">My </span>Dashboard</span></Link>
             ) : (
               <>
                 <Link href="/login" className="btn btn-ghost btn-sm hidden sm:inline-flex">Log in</Link>
-                <Link href="/signup" className="btn btn-primary btn-sm">Join the club</Link>
+                <Link href="/signup" className="btn btn-primary btn-sm"><span>Join<span className="hidden sm:inline"> the club</span></span></Link>
               </>
             )}
             <SiteMenu>
-              <div className="flex flex-col gap-1">{links}{!user && <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-muted">Log in</Link>}</div>
+              <div className="stagger flex flex-col gap-1">{links}{!user && <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-medium text-muted">Log in</Link>}<div className="flex items-center justify-between rounded-lg px-3 py-1 text-sm font-medium text-muted sm:hidden">Light or dark<ThemeToggle /></div></div>
             </SiteMenu>
           </div>
         </div>
-      </header>
-      <main id="main" className="flex-1">{children}</main>
+      </ScrollHeader>
+      <main id="main" className="flex-1"><PageSlide>{children}</PageSlide></main>
       {user && <NewEventPopupLoader />}
       <footer className="border-t border-line bg-surface">
         <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -76,7 +78,7 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
       <h3 className="mb-3 text-sm font-bold">{title}</h3>
       <ul className="space-y-2 text-sm text-muted">
         {links.map(([href, label]) => (
-          <li key={href}><Link href={href} className="hover:text-ink">{label}</Link></li>
+          <li key={href}><Link href={href} className="draw-link hover:text-ink">{label}</Link></li>
         ))}
       </ul>
     </div>

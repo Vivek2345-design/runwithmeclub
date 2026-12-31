@@ -1,6 +1,7 @@
 import { Logo } from "@/components/Logo";
 import { NewEventPopupLoader } from "@/components/NewEventPopupLoader";
 import { AppFrame, type NavItem } from "@/components/client";
+import { PageSlide } from "@/components/motion";
 import { Sidebar } from "@/components/Sidebar";
 import { requireUser } from "@/lib/session";
 
@@ -21,7 +22,8 @@ export default async function MemberLayout({ children }: { children: React.React
   const user = await requireUser();
   return (
     <AppFrame sidebar={<Sidebar user={user} items={ITEMS} area="member" />} topLabel={<Logo size={28} />}>
-      {children}
+      <PageSlide>{children}</PageSlide>
+      {/* Outside the page slide, so it is not shown afresh on every page. */}
       <NewEventPopupLoader />
     </AppFrame>
   );

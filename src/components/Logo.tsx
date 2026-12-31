@@ -1,15 +1,10 @@
 import { BRAND } from "@/lib/brand";
 
 export function LogoMark({ size = 32 }: { size?: number }) {
+  // The orange tile is a CSS background: an SVG gradient needs an id, and a second copy inside a
+  // hidden menu then leaves the visible logo blank.
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ff7a3d" />
-          <stop offset="1" stopColor="#f2541b" />
-        </linearGradient>
-      </defs>
-      <rect width="40" height="40" rx="11" fill="url(#lg)" />
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ borderRadius: (size * 11) / 40, background: "linear-gradient(135deg, #ff7a3d, #f2541b)" }}>
       <path d="M9 28c5-1 6-9 11-9s5 7 11 5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
       <circle cx="31" cy="12" r="3.2" fill="#c7f23a" />
     </svg>

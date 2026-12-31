@@ -20,7 +20,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
           <li className="text-sm text-muted">This website belongs to <strong className="text-ink">{LEGAL_ENTITY}</strong>.</li>
         </ul>
       </div>
-      <form action={sendMessage} className="card space-y-4">
+      <form action={sendMessage} className="smart-form card space-y-4">
         <Flash ok={sp.ok} error={sp.error} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Your name" htmlFor="name"><input id="name" name="name" className="input" required minLength={2} maxLength={80} autoComplete="name" /></Field>

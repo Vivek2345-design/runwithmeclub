@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
+import { InvalidShake } from "@/components/motion";
 import { BRAND, TAGLINE } from "@/lib/brand";
 import { env } from "@/lib/env";
 import "./globals.css";
@@ -29,7 +30,8 @@ const themeScript = `try{var t=localStorage.getItem('theme');if(t==='light'||t==
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geist.variable} ${display.variable}`} suppressHydrationWarning>
+    // data-scroll-behavior lets Next jump to the top on page changes while in-page links still scroll smoothly.
+    <html lang="en" data-scroll-behavior="smooth" className={`${geist.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
@@ -38,6 +40,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           Skip to content
         </a>
         {children}
+        <InvalidShake />
       </body>
     </html>
   );

@@ -25,7 +25,7 @@ export default function FaqPage() {
       <SectionHeading eyebrow="FAQ" title="Frequently asked questions" />
       <div className="mt-10 space-y-3">
         {faqs(env.requireStrava).map(([q, a]) => (
-          <details key={q} className="card group !p-0">
+          <details key={q} className="smooth card group !p-0">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold [&::-webkit-details-marker]:hidden">{q}<span className="text-xl text-brand transition-transform group-open:rotate-45">+</span></summary>
             <p className="px-5 pb-5 text-sm leading-6 text-muted">{a}</p>
           </details>

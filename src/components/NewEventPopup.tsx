@@ -30,8 +30,8 @@ export function NewEventPopup({ events, upTo, dismiss }: { events: PopupEvent[];
   const many = events.length > 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="new-event-title">
-      <button className="absolute inset-0 bg-black/55" aria-label="Close" tabIndex={-1} onClick={close} />
-      <div className="fade-up relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+      <button className="backdrop-in absolute inset-0 bg-black/55" aria-label="Close" tabIndex={-1} onClick={close} />
+      <div className="pop-in relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
         <div className="flex items-center justify-between px-5 pt-5">
           <span className="badge badge-brand"><CalendarPlus size={13} /> {many ? "New events" : "New event"}</span>
           <button className="btn btn-ghost btn-sm" onClick={close} aria-label="Dismiss"><X size={16} /></button>

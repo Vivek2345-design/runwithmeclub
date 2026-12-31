@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LeaderboardList } from "@/components/Leaderboard";
+import { GlideTabs } from "@/components/motion";
 import { SectionHeading } from "@/components/ui";
 import { db } from "@/lib/db";
 import { getUser } from "@/lib/session";
@@ -37,13 +38,11 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     <div className="container-x py-14">
       <SectionHeading eyebrow="Leaderboard" title={label} text="Rankings are based on runs logged by members. Every run counts, so keep showing up." />
       <div className="mb-6 mt-8 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(METRICS).map(([k, v]) => <Link key={k} href={href({ metric: k })} className={`btn btn-sm ${metric === v ? "btn-dark" : ""}`}>{v.label}</Link>)}
-        </div>
+        <GlideTabs label="Rank by" active={Object.keys(METRICS).find((k) => METRICS[k] === metric) ?? "distance"} tabs={Object.entries(METRICS).map(([k, v]) => ({ id: k, href: href({ metric: k }), label: v.label }))} />
         <div className="flex gap-2">
-          <Link href={href({ m: ym(year, month - 1) })} className="btn btn-sm">&larr; Previous</Link>
-          <Link href={href({ m: ym(now.year, now.month) })} className="btn btn-sm">This month</Link>
-          <Link href={href({ m: ym(year, month + 1) })} className="btn btn-sm">Next &rarr;</Link>
+          <Link href={href({ m: ym(year, month - 1) })} scroll={false} className="btn btn-sm">&larr; Previous</Link>
+          <Link href={href({ m: ym(now.year, now.month) })} scroll={false} className="btn btn-sm">This month</Link>
+          <Link href={href({ m: ym(year, month + 1) })} scroll={false} className="btn btn-sm">Next &rarr;</Link>
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">

@@ -1,7 +1,7 @@
 import { Activity, LineChart, ShieldCheck, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Flash } from "@/components/ui";
+import { Flash, Steps } from "@/components/ui";
 import { env } from "@/lib/env";
 import { requireUser } from "@/lib/session";
 import { needsStravaConnection } from "@/lib/strava-gate";
@@ -18,6 +18,7 @@ export default async function ConnectStravaPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto max-w-xl py-6">
       <Flash error={sp.error} />
+      <div className="mb-5"><Steps steps={["Details", "Strava", "Start running"]} current={1} /></div>
       <div className="card text-center">
         <span className="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fc4c02] text-white"><Activity size={28} /></span>
         <h1 className="text-2xl font-extrabold sm:text-3xl">One last step, {user.name.split(" ")[0]}</h1>

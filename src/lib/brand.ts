@@ -1,6 +1,7 @@
 export const BRAND = "RunWithMeClub";
 export const TAGLINE = "Run together. Get faster. Have fun.";
-export const CONTACT_EMAIL = "connect@runwithme.club";
+// Support and queries: shown on the site, receives contact-form messages and replies to our mail. Mail is sent from EMAIL_FROM (connect@runwithme.club).
+export const CONTACT_EMAIL = "vivek@pfsindia.in";
 export const TIMEZONE = "Asia/Kolkata";
 // The registered business behind the website (shown in the footer, on legal pages and in emails; payment providers ask for it).
 export const LEGAL_ENTITY = "PERFECT FITNESS SOLUTIONS PRIVATE LIMITED";

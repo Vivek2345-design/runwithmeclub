@@ -1,5 +1,6 @@
 import { Logo } from "@/components/Logo";
 import { AppFrame, type NavItem } from "@/components/client";
+import { PageSlide } from "@/components/motion";
 import { Sidebar } from "@/components/Sidebar";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
@@ -21,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ];
   return (
     <AppFrame sidebar={<Sidebar user={user} items={items} area="admin" />} topLabel={<Logo size={28} />}>
-      {children}
+      <PageSlide>{children}</PageSlide>
     </AppFrame>
   );
 }

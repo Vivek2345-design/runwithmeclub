@@ -21,6 +21,9 @@ const FEATURES = [
   { icon: HeartHandshake, title: "Warm community", text: "A welcoming club where beginners are celebrated and nobody gets left behind." },
 ];
 
+/** Dark enough for white text in both themes. */
+const PANELS = ["#c2410c, #7c2d12", "#0f766e, #134e4a", "#4338ca, #312e81", "#9d174d, #500724"];
+
 export default async function HomePage() {
   const [user, stats, events, board, news] = await Promise.all([
     getUser(),
@@ -41,9 +44,17 @@ export default async function HomePage() {
               <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-good opacity-75" style={{ animation: "pulse-ring 1.8s infinite" }} /><span className="relative inline-flex h-2 w-2 rounded-full bg-good" /></span>
               {stats.upcomingEvents > 0 ? `${stats.upcomingEvents} upcoming events, spots open` : "New members always welcome"}
             </p>
-            <h1 className="fade-up d1 text-5xl font-extrabold leading-[1.02] sm:text-7xl">
-              Run with <span className="grad-text">people</span> who make you better.
-            </h1>
+            {/* The headline shrinks away as the page is scrolled. */}
+            <div className="shrink-on-scroll">
+              <h1 className="fade-up d1 text-5xl font-extrabold leading-[1.02] sm:text-7xl">
+                Run with{" "}
+                <span className="relative inline-block">
+                  <span className="grad-text">people</span>
+                  <svg className="draw-stroke absolute -bottom-1 left-0 h-3 w-full" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9 C 55 3, 130 2, 196 7" pathLength={1} /></svg>
+                </span>{" "}
+                who make you better.
+              </h1>
+            </div>
             <p className="fade-up d2 mt-6 max-w-xl text-lg text-muted">
               {BRAND} is a friendly, structured running club. Weekly group runs, coached training plans and monthly challenges for every pace, from your first 5K to your next marathon.
             </p>
@@ -99,7 +110,7 @@ export default async function HomePage() {
         <SectionHeading center eyebrow="Why RunWithMeClub" title="Everything a runner needs, in one club" text="Training, community and tracking, without juggling five apps and three WhatsApp groups." />
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="card hover-lift">
+            <div key={title} className="card hover-lift reveal">
               <span className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon size={22} /></span>
               <h3 className="text-lg font-bold">{title}</h3>
               <p className="mt-1.5 text-sm text-muted">{text}</p>
@@ -118,28 +129,35 @@ export default async function HomePage() {
           {events.length === 0 ? (
             <p className="mt-8 rounded-2xl border border-dashed border-line p-10 text-center text-muted">New events are on the way. Check back soon.</p>
           ) : (
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="reveal mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((e) => <EventCard key={e.id} e={e} />)}
             </div>
           )}
         </div>
       </section>
 
-      {/* PROGRAMS + LEADERBOARD */}
-      <section className="container-x grid gap-10 py-20 lg:grid-cols-[1.2fr_1fr]">
-        <div>
+      {/* PROGRAMS */}
+      <section className="container-x py-20">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <SectionHeading eyebrow="Training programs" title="A plan for every goal" text="Pick a goal, follow the plan, and your coach will schedule the workouts for you." />
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-            {PROGRAMS.slice(0, 4).map((p) => (
-              <li key={p.slug} className="card-flat hover-lift flex items-center gap-3">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-soft text-teal"><Timer size={20} /></span>
-                <div><div className="font-semibold">{p.name}</div><div className="text-xs text-muted">{p.weeks} weeks &middot; {p.sessions} runs a week &middot; {p.level}</div></div>
-              </li>
-            ))}
-          </ul>
-          <Link href="/programs" className="btn mt-6">Explore all programs <ArrowRight size={16} /></Link>
+          <Link href="/programs" className="btn">Explore all programs <ArrowRight size={16} /></Link>
         </div>
-        <div className="card">
+        <div className="stretch reveal mt-10">
+          {PROGRAMS.slice(0, 4).map((p, i) => (
+            <Link key={p.slug} href={`/programs#${p.slug}`} className="stretch-item" style={{ background: `linear-gradient(160deg, ${PANELS[i % PANELS.length]})` }}>
+              <Timer size={96} strokeWidth={1.25} className="absolute -right-4 -top-4 text-white/15" aria-hidden="true" />
+              <span className="text-xs font-bold uppercase tracking-wide text-white/80">{p.level}</span>
+              <span className="display mt-1 text-xl font-extrabold leading-tight">{p.name}</span>
+              <span className="mt-1.5 text-sm text-white/85">{p.weeks} weeks &middot; {p.sessions} runs a week</span>
+              <span className="stretch-more mt-3 block text-sm leading-6 text-white/95"><span>{p.goal}. <span className="font-bold underline">View the plan</span></span></span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* LEADERBOARD */}
+      <section className="container-x pb-20">
+        <div className="card reveal mx-auto max-w-2xl">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-xl font-extrabold">Leaderboard</h2>
             <span className="badge badge-brand">This month</span>
@@ -155,7 +173,7 @@ export default async function HomePage() {
           <SectionHeading eyebrow="Club news" title="Latest from the club" />
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             {news.map((n) => (
-              <Link key={n.id} href={`/news/${n.id}`} className="card hover-lift">
+              <Link key={n.id} href={`/news/${n.id}`} className="card hover-lift reveal">
                 <div className="text-xs text-muted">{fmtDateShort(n.createdAt)}{n.pinned && <span className="ml-2 badge badge-brand">Pinned</span>}</div>
                 <h3 className="mt-2 text-lg font-bold">{n.title}</h3>
                 <p className="mt-1 line-clamp-3 text-sm text-muted">{n.body}</p>
@@ -167,7 +185,7 @@ export default async function HomePage() {
 
       {/* MEMBERSHIP CTA */}
       <section className="container-x pb-24">
-        <div className="relative overflow-hidden rounded-3xl bg-ink px-6 py-14 text-center text-bg sm:px-12">
+        <div className="reveal relative overflow-hidden rounded-3xl bg-ink px-6 py-14 text-center text-bg sm:px-12">
           <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full opacity-40 blur-3xl" style={{ background: "var(--brand)" }} />
           <div className="pointer-events-none absolute -bottom-24 -left-10 h-72 w-72 rounded-full opacity-25 blur-3xl" style={{ background: "var(--teal)" }} />
           <h2 className="relative text-3xl font-extrabold sm:text-5xl">Your first run is on us.</h2>

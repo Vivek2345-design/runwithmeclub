@@ -14,7 +14,7 @@ export default function ProgramsPage() {
       <SectionHeading eyebrow="Training programs" title="Pick a goal. Follow the plan." text="Every program is built around three simple ideas: mostly easy running, a little hard running, and plenty of rest. Members get the weekly workouts scheduled straight onto their calendar." />
       <div className="mt-12 grid gap-6 md:grid-cols-2">
         {PROGRAMS.map((p) => (
-          <article key={p.slug} id={p.slug} className="card hover-lift flex flex-col">
+          <article key={p.slug} id={p.slug} className="card hover-lift target-glow flex scroll-mt-24 flex-col">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-xl font-extrabold">{p.name}</h2>
               <span className={`badge ${TONE[p.level]}`}>{p.level}</span>

@@ -1,5 +1,34 @@
 import Link from "next/link";
 import { hueFor, initials } from "@/lib/format";
+import { ShakeOnRender } from "./motion";
+
+/** A tick that draws itself. */
+export function Tick({ size = 18, className = "", circle = true }: { size?: number; className?: string; circle?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={`tick ${className}`} aria-hidden="true">
+      {circle && <circle cx="12" cy="12" r="10" pathLength={1} />}
+      <path d={circle ? "M7 12.5l3.5 3.5L17 9" : "M5 12.5l4.5 4.5L19 7.5"} pathLength={1} />
+    </svg>
+  );
+}
+
+export function Spinner() {
+  return <span className="spinner" aria-hidden="true" />;
+}
+
+/** Registration progress. `current` is the step being worked on; pass steps.length when all are done. */
+export function Steps({ steps, current }: { steps: string[]; current: number }) {
+  return (
+    <ol className="steps" aria-label="Registration progress">
+      {steps.map((label, i) => (
+        <li key={label} aria-current={i === current ? "step" : undefined} data-state={i < current ? "done" : i === current ? "now" : "next"}>
+          <span className="step-dot" aria-hidden="true">{i < current ? <Tick size={14} circle={false} /> : i + 1}</span>
+          <span>{label}<span className="sr-only">{i < current ? " (done)" : ""}</span></span>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export function Badge({ children, tone = "" }: { children: React.ReactNode; tone?: string }) {
   return <span className={`badge ${tone}`}>{children}</span>;
@@ -137,23 +166,28 @@ const MESSAGES: Record<string, string> = {
   temp_password: "Temporary password set. Share it with the member securely; they should change it after signing in.",
 };
 
+/** Good news that is not yet "done", so it gets no tick. */
+const NO_TICK = new Set(["pay_to_confirm", "payment_pending", "report_nothing", "waitlist"]);
+
 export function Flash({ ok, error }: { ok?: string; error?: string }) {
   const code = error ?? ok;
   if (!code) return null;
   const isError = Boolean(error);
-  return (
+  const message = (
     <p
       role={isError ? "alert" : "status"}
-      className={`mb-5 rounded-xl border px-4 py-3 text-sm ${isError ? "border-bad/40 bg-bad/10 text-bad" : "border-good/40 bg-good/10 text-good"}`}
+      className={`mb-5 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${isError ? "border-bad/40 bg-bad/10 text-bad" : "arrive border-good/40 bg-good/10 text-good"}`}
     >
-      {MESSAGES[code] ?? (isError ? "Something went wrong." : "Done.")}
+      {!isError && !NO_TICK.has(code) && <Tick className="mt-px shrink-0" />}
+      <span>{MESSAGES[code] ?? (isError ? "Something went wrong." : "Done.")}</span>
     </p>
   );
+  return isError ? <ShakeOnRender>{message}</ShakeOnRender> : message;
 }
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: React.ReactNode; htmlFor?: string }) {
   return (
-    <div>
+    <div data-field>
       <label className="label" htmlFor={htmlFor}>{label}</label>
       {children}
       {hint && <p className="hint">{hint}</p>}

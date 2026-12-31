@@ -1,7 +1,10 @@
 import { CalendarPlus, Clock, ExternalLink, IndianRupee, MapPin, Route, Users } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
+import { StickyCta } from "@/components/motion";
 import { Avatar, Flash } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { PayButton } from "@/components/PayButton";
@@ -10,7 +13,7 @@ import { entriesOpen, gendersFor } from "@/lib/entries";
 import { registerForEvent } from "./register-actions";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { EVENT_TYPES, fmtDateLong, fmtTime, inr, publicName } from "@/lib/format";
+import { EVENT_TYPES, fmtDateLong, fmtDateShort, fmtTime, inr, publicName } from "@/lib/format";
 import { hasPaidForEvent } from "@/lib/payments";
 import { getUser } from "@/lib/session";
 import { cancelRsvp, rsvp } from "../actions";
@@ -50,6 +53,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const taken = form ? await db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } }) : 0;
   const formOpen = form && entriesOpen(e);
   const formFull = form && e.capacity !== null && taken >= e.capacity;
+  // Where the register bar that follows the reader down the page should lead.
+  const registerHref = formOpen && !formFull ? "#register" : open && e.registrationUrl ? e.registrationUrl : null;
+  const fee = form && e.addonRequired ? e.addonPriceInr : e.priceInr;
+  const razorpay = env.paymentGateway === "RAZORPAY";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -68,26 +75,37 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   return (
     <div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <div id="event-heading">
       {e.bannerUrl ? (
         <div className="container-x pt-6">
-          <Link href="/events" className="text-sm text-muted hover:text-ink">&larr; All events</Link>
+          <Link href="/events" transitionTypes={["nav-back"]} className="draw-link text-sm text-muted hover:text-ink">&larr; All events</Link>
           {(e.status === "CANCELLED" || past) && <span className="badge badge-warn ml-3">{e.status === "CANCELLED" ? "Cancelled" : "Past event"}</span>}
           {/* The banner carries the title and date, so it stands in for the heading block. Shown whole, never cropped. */}
           <h1 className="sr-only">{e.title}, {fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)}</h1>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={e.bannerUrl} alt={`${e.title} banner`} className="mt-3 h-auto w-full rounded-2xl" fetchPriority="high" />
+          <ViewTransition name={`event-${e.slug}`} share="grow" default="none">
+            {/* Banners stored with the site are resized for the visitor's screen, so phones download much less. */}
+            {e.bannerUrl.startsWith("/banners/") ? (
+              <Image src={e.bannerUrl} alt={`${e.title} banner`} width={1672} height={941} sizes="(min-width: 1152px) 1104px, 100vw" loading="eager" fetchPriority="high" className="mt-3 h-auto w-full rounded-2xl" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={e.bannerUrl} alt={`${e.title} banner`} className="mt-3 h-auto w-full rounded-2xl" fetchPriority="high" />
+            )}
+          </ViewTransition>
         </div>
       ) : (
-        <div className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 48%), hsl(${(e.hue + 40) % 360} 75% 30%))` }}>
-          <svg className="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 200 C 150 40, 250 260, 420 120 S 680 20, 840 130" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>
-          <div className="container-x relative py-14">
-            <Link href="/events" className="text-sm text-white/80 hover:text-white">&larr; All events</Link>
-            <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/35 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/35 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/35 !text-white">Past event</span>}</div>
-            <h1 className="mt-3 max-w-3xl text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
-            <p className="mt-3 text-lg text-white/90">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
+        <ViewTransition name={`event-${e.slug}`} share="grow" default="none">
+          <div className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 48%), hsl(${(e.hue + 40) % 360} 75% 30%))` }}>
+            <svg className="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 200 C 150 40, 250 260, 420 120 S 680 20, 840 130" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>
+            <div className="container-x relative py-14">
+              <Link href="/events" transitionTypes={["nav-back"]} className="draw-link text-sm text-white/80 hover:text-white">&larr; All events</Link>
+              <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/35 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/35 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/35 !text-white">Past event</span>}</div>
+              <h1 className="mt-3 max-w-3xl text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
+              <p className="mt-3 text-lg text-white/90">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
+            </div>
           </div>
-        </div>
+        </ViewTransition>
       )}
+      </div>
 
       <div className="container-x grid gap-8 py-10 lg:grid-cols-[1fr_22rem]">
         <div>
@@ -98,11 +116,11 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {/* External sign-up events are registered elsewhere, so there is no real attendee list or count. */}
           {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="btn mt-4"><MapPin size={16} /> Open in Google Maps</a>}
           {form && (
-            <section id="register" className="card mt-10 scroll-mt-24">
+            <section id="register" className="card target-glow mt-10 scroll-mt-24">
               <h2 className="mb-1 text-xl font-bold">{e.addonRequired ? "Register" : "Register for free"}</h2>
               {e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
               {formOpen && !formFull ? (
-                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob || Boolean(e.minAge)} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)}
+                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob || Boolean(e.minAge)} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)} preloadCheckout={razorpay && e.addonRequired}
                   defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>
@@ -162,8 +180,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 ) : (
                   needsPayment ? (
                     full ? <p className="rounded-xl bg-warn/10 px-3 py-2 text-center text-sm font-semibold text-warn">This event is full</p>
-                    : <PayButton purchase={{ kind: "EVENT", eventId: e.id }} label={`Pay ${inr(e.priceInr)} and register`} />
-                  ) : <form action={rsvp.bind(null, e.id, "event")}><SubmitButton className="btn btn-primary w-full" pendingText="Registering\u2026">{full ? "Join the waitlist" : "Register now"}</SubmitButton></form>
+                    : <PayButton preload={razorpay} purchase={{ kind: "EVENT", eventId: e.id }} label={`Pay ${inr(e.priceInr)} and register`} />
+                  ) : <form action={rsvp.bind(null, e.id, "event")}><SubmitButton className="btn btn-primary w-full" pendingText="Registering…">{full ? "Join the waitlist" : "Register now"}</SubmitButton></form>
                 )}
               </div>
             )}
@@ -172,6 +190,18 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {open && <a href={`/events/${e.slug}/calendar.ics`} className="btn w-full"><CalendarPlus size={17} /> Add to calendar</a>}
         </aside>
       </div>
+
+      {registerHref && (
+        <StickyCta after="#event-heading" hideOn="#register, footer">
+          <div className="container-x flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold">{e.title}</p>
+              <p className="truncate text-xs text-muted">{fmtDateShort(e.startsAt)} &middot; {inr(fee)}</p>
+            </div>
+            <a href={registerHref} {...(registerHref.startsWith("#") ? {} : { target: "_blank", rel: "noopener noreferrer" })} className="btn btn-primary shrink-0">Register</a>
+          </div>
+        </StickyCta>
+      )}
     </div>
   );
 }
