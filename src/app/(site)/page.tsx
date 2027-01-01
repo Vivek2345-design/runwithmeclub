@@ -7,7 +7,7 @@ import { BRAND, PLANS } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { fmtDateShort, inr } from "@/lib/format";
 import { PROGRAMS } from "@/lib/programs";
-import { clubStats, currentMonthRange, leaderboard, upcomingEvents } from "@/lib/queries";
+import { clubStats, currentMonthRange, leaderboard, pastEvents, upcomingEvents } from "@/lib/queries";
 import { getUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -25,10 +25,11 @@ const FEATURES = [
 const PANELS = ["#b23b0b, #7c2d12", "#0f766e, #134e4a", "#4338ca, #312e81", "#9d174d, #500724"];
 
 export default async function HomePage() {
-  const [user, stats, events, board, news] = await Promise.all([
+  const [user, stats, events, recent, board, news] = await Promise.all([
     getUser(),
     clubStats(),
     upcomingEvents(3),
+    pastEvents(3),
     leaderboard(currentMonthRange(), "DISTANCE", 5),
     db.announcement.findMany({ where: { isPublic: true }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 3 }),
   ]);
@@ -132,6 +133,17 @@ export default async function HomePage() {
             <div className="reveal mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {events.map((e) => <EventCard key={e.id} e={e} />)}
             </div>
+          )}
+          {recent.length > 0 && (
+            <>
+              <div className="mt-16 flex flex-wrap items-end justify-between gap-4">
+                <SectionHeading eyebrow="Looking back" title="Past events" />
+                <Link href="/events?past=1" className="btn">All past events <ArrowRight size={16} /></Link>
+              </div>
+              <div className="reveal mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {recent.map((e) => <EventCard key={e.id} e={e} />)}
+              </div>
+            </>
           )}
         </div>
       </section>

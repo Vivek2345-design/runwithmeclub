@@ -1,6 +1,7 @@
 import { Calendar, Clock, ExternalLink, MapPin, Route, Users } from "lucide-react";
 import Link from "next/link";
 import { ViewTransition } from "react";
+import { isPastEvent } from "@/lib/event-status";
 import { EVENT_TYPES, fmtDay, fmtMonth, fmtTime, fmtWeekday, inr } from "@/lib/format";
 import { Badge } from "./ui";
 
@@ -17,6 +18,8 @@ export function EventCard({ e }: { e: EventLike }) {
   const external = Boolean(e.registrationUrl);
   const openForm = Boolean(e.openForm) && !external;
   const full = !external && !openForm && e.capacity !== null && going >= e.capacity;
+  const over = isPastEvent(e.startsAt);
+  const closed = e.status === "CLOSED";
   return (
     <Link href={`/events/${e.slug}`} transitionTypes={["nav-forward"]} className="card grow-card group flex flex-col overflow-hidden !p-0">
       {/* The coloured top grows into the heading of the event's page. */}
@@ -41,8 +44,11 @@ export function EventCard({ e }: { e: EventLike }) {
           {e.distanceKm ? <li className="flex items-center gap-2"><Route size={15} />{e.distanceKm} km</li> : null}
         </ul>
         <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-sm">
-          {openForm ? <span className="flex items-center gap-1.5 text-muted"><Users size={15} />Open registration</span> : external ? <span className="flex items-center gap-1.5 text-muted"><ExternalLink size={15} />Register online</span> : <span className="flex items-center gap-1.5 text-muted"><Users size={15} />{going}{e.capacity ? ` / ${e.capacity}` : ""} going</span>}
-          {e.status === "CANCELLED" ? <Badge tone="badge-bad">Cancelled</Badge> : full ? <Badge tone="badge-warn">Full</Badge> : <span className="font-semibold">{inr(e.priceInr)}</span>}
+          {over || closed ? (
+            // Nothing to sign up for any more, so say who was in rather than how to join.
+            <span className="flex items-center gap-1.5 text-muted">{!openForm && !external && going > 0 && <><Users size={15} />{going} {over ? "went" : "going"}</>}</span>
+          ) : openForm ? <span className="flex items-center gap-1.5 text-muted"><Users size={15} />Open registration</span> : external ? <span className="flex items-center gap-1.5 text-muted"><ExternalLink size={15} />Register online</span> : <span className="flex items-center gap-1.5 text-muted"><Users size={15} />{going}{e.capacity ? ` / ${e.capacity}` : ""} going</span>}
+          {e.status === "CANCELLED" ? <Badge tone="badge-bad">Cancelled</Badge> : over ? <Badge>Completed</Badge> : closed ? <Badge tone="badge-warn">Registration closed</Badge> : full ? <Badge tone="badge-warn">Full</Badge> : <span className="font-semibold">{inr(e.priceInr)}</span>}
         </div>
       </div>
     </Link>

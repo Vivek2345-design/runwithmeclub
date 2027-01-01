@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { PUBLIC_STATUSES, RUNNING_STATUSES, pastCutoff } from "./event-status";
 import { fitnessSeries, formStatus, personalRecords, weeklyVolume } from "./metrics";
 import { remember } from "./remember";
 
@@ -81,14 +83,26 @@ export const clubStats = remember(60_000, async () => {
   };
 });
 
-export async function upcomingEvents(limit = 6) {
-  const events = await db.event.findMany({
-    where: { status: { in: ["PUBLISHED", "CANCELLED"] }, startsAt: { gte: new Date(Date.now() - 3 * 3600 * 1000) } },
+/** What an event card shows besides the event itself. */
+const withGoing = { _count: { select: { registrations: { where: { status: "GOING" } } } } } satisfies Prisma.EventInclude;
+
+export async function upcomingEvents(limit = 6, type?: string) {
+  return db.event.findMany({
+    where: { status: { in: PUBLIC_STATUSES }, startsAt: { gte: pastCutoff() }, ...(type ? { type } : {}) },
     orderBy: { startsAt: "asc" },
     take: limit,
-    include: { _count: { select: { registrations: { where: { status: "GOING" } } } } },
+    include: withGoing,
   });
-  return events;
+}
+
+/** Events that have happened, newest first. Cancelled ones are left out unless the caller asks for them. */
+export async function pastEvents(limit: number, { type, statuses = RUNNING_STATUSES }: { type?: string; statuses?: string[] } = {}) {
+  return db.event.findMany({
+    where: { status: { in: statuses }, startsAt: { lt: pastCutoff() }, ...(type ? { type } : {}) },
+    orderBy: { startsAt: "desc" },
+    take: limit,
+    include: withGoing,
+  });
 }
 
 /** Everything the athlete dashboard needs. */
