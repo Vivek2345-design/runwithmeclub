@@ -54,7 +54,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <footer className="border-t border-line bg-surface">
         <div className="container-x grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-1">
-            <Logo />
+            <Logo size={76} />
             <p className="mt-3 max-w-xs text-sm text-muted">A friendly running club for every pace. Weekly group runs, coached training, monthly challenges and good company.</p>
           </div>
           <FooterCol title="Club" links={[["/about", "About us"], ["/events", "Events"], ["/programs", "Training programs"], ["/leaderboard", "Leaderboard"], ["/news", "News"]]} />

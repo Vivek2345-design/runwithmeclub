@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/messages", label: "Messages", icon: "mail", badge: unread },
   ];
   return (
-    <AppFrame sidebar={<Sidebar user={user} items={items} area="admin" />} topLabel={<Logo size={28} />}>
+    <AppFrame sidebar={<Sidebar user={user} items={items} area="admin" />} topLabel={<Logo size={40} />}>
       <PageSlide>{children}</PageSlide>
     </AppFrame>
   );

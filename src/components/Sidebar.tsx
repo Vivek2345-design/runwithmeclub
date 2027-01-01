@@ -9,7 +9,7 @@ export function Sidebar({ user, items, area }: { user: SessionUser; items: NavIt
   return (
     <div className="flex h-full w-full flex-col">
       <div className="px-5 pb-3 pt-5">
-        <Link href={area === "admin" ? "/admin" : "/dashboard"}><Logo /></Link>
+        <Link href={area === "admin" ? "/admin" : "/dashboard"}><Logo size={60} /></Link>
         {area === "admin" && <span className="badge badge-brand mt-3">Admin area</span>}
       </div>
       <div className="flex-1 overflow-y-auto px-3 py-2"><NavLinks items={items} /></div>

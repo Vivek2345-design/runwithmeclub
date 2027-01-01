@@ -279,9 +279,9 @@ textarea.input { min-height: 6rem; resize: vertical; }
 .site-header[data-scrolled] { box-shadow: 0 8px 28px -22px rgb(0 0 0 / .5); }
 .header-row { height: 4rem; transition: height .25s var(--motion-out); }
 .header-logo { transform-origin: left center; transition: scale .25s var(--motion-out); }
-@media (max-width: 359px) { .header-row { gap: .5rem; } .header-logo .display { font-size: .95rem; } }
+@media (max-width: 359px) { .header-row { gap: .5rem; } }
 .site-header[data-scrolled] .header-row { height: 3.25rem; }
-.site-header[data-scrolled] .header-logo { scale: .9; }
+.site-header[data-scrolled] .header-logo { scale: .8; }
 .sticky-cta { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px); padding-block: .65rem calc(.65rem + env(safe-area-inset-bottom)); box-shadow: 0 -12px 30px -20px rgb(0 0 0 / .45); translate: 0 110%; visibility: hidden; transition: translate .35s var(--motion-out), visibility .35s; }
 .sticky-cta[data-show] { translate: 0 0; visibility: visible; }
 .target-glow:target { animation: glow 1.1s .35s ease-out 2; }

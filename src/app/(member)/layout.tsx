@@ -21,7 +21,7 @@ const ITEMS: NavItem[] = [
 export default async function MemberLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
-    <AppFrame sidebar={<Sidebar user={user} items={ITEMS} area="member" />} topLabel={<Logo size={28} />}>
+    <AppFrame sidebar={<Sidebar user={user} items={ITEMS} area="member" />} topLabel={<Logo size={40} />}>
       <PageSlide>{children}</PageSlide>
       {/* Outside the page slide, so it is not shown afresh on every page. */}
       <NewEventPopupLoader />

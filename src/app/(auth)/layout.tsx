@@ -10,7 +10,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="flex flex-col px-5 py-6 sm:px-10">
-        <div className="flex items-center justify-between"><Link href="/"><Logo /></Link><ThemeToggle /></div>
+        <div className="flex items-center justify-between"><Link href="/"><Logo size={64} /></Link><ThemeToggle /></div>
         <main id="main" className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center py-10"><PageSlide>{children}</PageSlide></main>
         <p className="text-center text-xs text-muted">&copy; {new Date().getFullYear()} RunWithMeClub</p>
       </div>

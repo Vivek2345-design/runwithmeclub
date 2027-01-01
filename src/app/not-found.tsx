@@ -4,7 +4,7 @@ import { Logo } from "@/components/Logo";
 export default function NotFound() {
   return (
     <div className="hero-bg flex min-h-screen flex-col items-center justify-center px-6 text-center">
-      <Logo />
+      <Logo size={72} />
       <p className="display mt-10 text-8xl font-extrabold grad-text">404</p>
       <h1 className="mt-2 text-2xl font-bold">Looks like you took a wrong turn.</h1>
       <p className="mt-2 max-w-sm text-muted">That page doesn&rsquo;t exist, or it has moved. Let&rsquo;s get you back on the route.</p>
