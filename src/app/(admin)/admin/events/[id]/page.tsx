@@ -9,11 +9,12 @@ import { Pager } from "@/components/Pager";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { Avatar, Badge, Flash, PageHeader, StatCard } from "@/components/ui";
 import { db } from "@/lib/db";
+import { RUNNING_STATUSES, statusBadge } from "@/lib/event-status";
 import { audienceOptions } from "@/lib/campaign";
 import { fmtDateLong, fmtDateTime, fmtDateShort, fmtTime } from "@/lib/format";
 import { paging } from "@/lib/paging";
 import { requireStaff } from "@/lib/session";
-import { deleteEvent, removeRegistration, toggleCheckIn, updateEvent } from "../../actions";
+import { deleteEvent, removeRegistration, setRegistration, toggleCheckIn, updateEvent } from "../../actions";
 import { sendEmailAction } from "../../email-actions";
 
 export const metadata: Metadata = { title: "Event" };
@@ -102,10 +103,17 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
     </form>
   );
 
+  // One click between taking sign-ups and being on the website with registration shut.
+  const ahead = e.startsAt > new Date();
+  const toggle = e.status === "DRAFT" ? { open: false, label: "Show on website, registration closed" }
+    : e.status === "PUBLISHED" && ahead ? { open: false, label: "Close registration" }
+    : e.status === "CLOSED" && ahead ? { open: true, label: "Reopen registration" }
+    : null;
+
   return (
     <>
       <PageHeader back={{ href: "/admin/events", label: "Events" }} title={e.title} description={fmtDateTime(e.startsAt)}
-        actions={<><Badge tone={e.status === "PUBLISHED" ? "badge-good" : e.status === "DRAFT" ? "badge-warn" : "badge-bad"}>{e.status}</Badge>{e.status !== "DRAFT" && <Link href={`/events/${e.slug}`} className="btn btn-sm" target="_blank"><ExternalLink size={15} /> Public page</Link>}<a href={`/admin/events/${e.id}/export`} className="btn btn-sm"><Download size={15} /> Attendees CSV</a></>} />
+        actions={<><Badge tone={statusBadge(e.status).tone}>{statusBadge(e.status).label}</Badge>{toggle && <form action={setRegistration.bind(null, e.id, toggle.open)}><SubmitButton className={`btn btn-sm ${toggle.open || e.status === "DRAFT" ? "btn-primary" : "btn-dark"}`} pendingText="Saving…">{toggle.label}</SubmitButton></form>}{e.status !== "DRAFT" && <Link href={`/events/${e.slug}`} className="btn btn-sm" target="_blank"><ExternalLink size={15} /> Public page</Link>}<a href={`/admin/events/${e.id}/export`} className="btn btn-sm"><Download size={15} /> Attendees CSV</a></>} />
       <Flash ok={sp.ok} error={sp.error} />
       {e.openForm && counts ? (
         <div className="mb-6">{search}<EntryList entries={entries} unfinished={unfinished} counts={counts} addonLabel={e.addonLabel} searching={Boolean(q)} pager={<Pager {...entryPage} href={href} label="Registration pages" />} /></div>
@@ -136,7 +144,7 @@ export default async function AdminEvent({ params, searchParams }: { params: Pro
           </>)}
         </div>
         <aside className="min-w-0 space-y-6">
-          {e.status === "PUBLISHED" && (
+          {RUNNING_STATUSES.includes(e.status) && (
             <details className="card !p-0" open={sp.error === "no_recipients" || sp.error === "duplicate_email"}>
               <summary className="cursor-pointer select-none px-5 py-4 font-bold">Email members about this event{lastEmail && <span className="ml-2 badge badge-good">Last emailed {fmtDateShort(lastEmail.createdAt)}</span>}</summary>
               <div className="border-t border-line p-5">

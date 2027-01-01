@@ -39,6 +39,12 @@ describe("Payment Button payments", () => {
     expect(await paidFlag("a@x.com")).toBe(true);
     expect(await db.payment.count()).toBe(1);
   });
+  it("still matches money paid on the button after registration is closed", async () => {
+    await db.event.update({ where: { id: eventId }, data: { status: "CLOSED" } });
+    await runner("c@x.com");
+    await send("pay_closed", { email: "c@x.com" });
+    expect(await paidFlag("c@x.com")).toBe(true);
+  });
   it("falls back to the mobile number, ignoring +91 formatting", async () => {
     await runner("b@x.com", "+919811122233");
     await send("pay_2", { email: "other@x.com", contact: "9811122233" });

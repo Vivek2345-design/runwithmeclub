@@ -11,7 +11,7 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
       <Field label="Title" htmlFor="title"><input id="title" name="title" className="input" required minLength={3} maxLength={120} defaultValue={e?.title} placeholder="Saturday Long Run" /></Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Type" htmlFor="type"><select id="type" name="type" className="input" defaultValue={e?.type ?? "GROUP_RUN"}>{Object.entries(EVENT_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
-        <Field label="Status" htmlFor="status"><select id="status" name="status" className="input" defaultValue={e?.status ?? "PUBLISHED"}><option value="PUBLISHED">Published</option><option value="DRAFT">Draft (hidden)</option><option value="CANCELLED">Cancelled</option></select></Field>
+        <Field label="Status" htmlFor="status"><select id="status" name="status" className="input" defaultValue={e?.status ?? "PUBLISHED"}><option value="PUBLISHED">Published (registration open)</option><option value="CLOSED">Registration closed</option><option value="CANCELLED">Cancelled</option>{e?.status === "DRAFT" && <option value="DRAFT">Draft (hidden)</option>}</select></Field>
         <Field label="Card colour" htmlFor="hue"><select id="hue" name="hue" className="input" defaultValue={e?.hue ?? 18}>{HUES.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select></Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

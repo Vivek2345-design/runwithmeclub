@@ -70,7 +70,7 @@ export const clubStats = remember(60_000, async () => {
     db.user.count({ where: { status: "ACTIVE" } }),
     db.activity.aggregate({ where: { startDate: { gte: start, lt: end }, sportType: { in: RUN_TYPES }, user: { status: "ACTIVE" } }, _sum: { distance: true }, _count: { _all: true } }),
     db.activity.aggregate({ where: { sportType: { in: RUN_TYPES } }, _sum: { distance: true } }),
-    db.event.count({ where: { status: "PUBLISHED", startsAt: { gte: new Date() } } }),
+    db.event.count({ where: { status: { in: RUNNING_STATUSES }, startsAt: { gte: new Date() } } }),
   ]);
   return {
     members,

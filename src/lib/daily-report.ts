@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { mail, sendEmailOnce } from "./email";
 import { env } from "./env";
+import { RUNNING_STATUSES } from "./event-status";
 import { fmtDateLong, inr } from "./format";
 import { dayKey } from "./metrics";
 
@@ -14,7 +15,7 @@ export async function buildReport(day: string): Promise<{ subject: string; body:
   const to = new Date(from.getTime() + DAY_MS);
   const isNew = (d: Date) => d >= from && d < to;
   const events = await db.event.findMany({
-    where: { status: "PUBLISHED", startsAt: { gte: from } },
+    where: { status: { in: RUNNING_STATUSES }, startsAt: { gte: from } },
     orderBy: { startsAt: "asc" },
     include: {
       entries: { where: { status: "CONFIRMED", createdAt: { lt: to } }, orderBy: { createdAt: "asc" } },

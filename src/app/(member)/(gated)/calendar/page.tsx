@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
+import { RUNNING_STATUSES } from "@/lib/event-status";
 import { fmtTime, km } from "@/lib/format";
 import { dayKey } from "@/lib/metrics";
 import { monthRangeIST, nowIST } from "@/lib/queries";
@@ -22,7 +23,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const [acts, plans, regs] = await Promise.all([
     db.activity.findMany({ where: { userId: user.id, startDate: { gte: start, lt: end } }, orderBy: { startDate: "asc" } }),
     db.workout.findMany({ where: { userId: user.id, date: { gte: start, lt: end } }, orderBy: { date: "asc" } }),
-    db.registration.findMany({ where: { userId: user.id, status: { in: ["GOING", "WAITLIST"] }, event: { startsAt: { gte: start, lt: end }, status: "PUBLISHED" } }, include: { event: true } }),
+    db.registration.findMany({ where: { userId: user.id, status: { in: ["GOING", "WAITLIST"] }, event: { startsAt: { gte: start, lt: end }, status: { in: RUNNING_STATUSES } } }, include: { event: true } }),
   ]);
 
   type Cell = { acts: typeof acts; plans: typeof plans; events: typeof regs };

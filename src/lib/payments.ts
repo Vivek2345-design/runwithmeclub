@@ -5,6 +5,7 @@ import { env } from "./env";
 import { registerWith } from "./events";
 import { createPhonepePayment, phonepeStatus } from "./phonepe";
 import { capturePayment, createOrder, fetchPayment, verifyCheckoutSignature } from "./razorpay";
+import { RUNNING_STATUSES } from "./event-status";
 
 export type Purchase = { kind: "EVENT"; eventId: string } | { kind: "MEMBERSHIP"; plan: "MEMBER" | "ELITE" };
 
@@ -199,7 +200,7 @@ const last10 = (s: string) => s.replace(/\D/g, "").slice(-10);
 export async function recordHostedPayment(p: HostedPayment): Promise<{ result: "paid" | "unmatched" | "duplicate" | "already" | "ignored"; paymentRowId?: string }> {
   if (await db.payment.findUnique({ where: { gatewayPaymentId: p.id } })) return { result: "already" };
   // Only upcoming events that use a button or link, and only the exact add-on price; other club payments are left alone.
-  const events = (await db.event.findMany({ where: { status: "PUBLISHED", startsAt: { gt: new Date() }, OR: [{ addonButtonId: { not: null } }, { addonPaymentLink: { not: null } }] } }))
+  const events = (await db.event.findMany({ where: { status: { in: RUNNING_STATUSES }, startsAt: { gt: new Date() }, OR: [{ addonButtonId: { not: null } }, { addonPaymentLink: { not: null } }] } }))
     .filter((e) => e.addonLabel && e.addonPriceInr * 100 === p.amount);
   if (events.length === 0) return { result: "ignored" };
 

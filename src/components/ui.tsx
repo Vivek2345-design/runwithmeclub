@@ -134,6 +134,8 @@ const MESSAGES: Record<string, string> = {
   admin_only: "Only admins can do that.",
   invalid: "Please check the form and try again.",
   too_many: "Too many attempts. Please wait a few minutes.",
+  reg_closed: "Registration is closed. The event is on the website for visitors to see.",
+  reg_opened: "Registration is open again.",
   wrong_password: "Your current password is incorrect.",
   not_found: "We couldn't find that.",
   full: "Sorry, that event is full.",

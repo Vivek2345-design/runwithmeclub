@@ -24,21 +24,25 @@ export default async function RegisteredPage({ params, searchParams }: { params:
   const cancelled = x.status !== "CONFIRMED";
   // With a compulsory fee, submitting the form is not yet a registration: the money is.
   const awaiting = !cancelled && e.addonRequired && !x.addonPaid;
+  // Payments stop with registration: the admin shut it, the closing date passed, or the event is no longer on.
+  const taking = e.status === "PUBLISHED" && (e.registrationClosesAt ?? e.startsAt) > new Date();
+  const payable = !cancelled && Boolean(e.addonLabel) && !x.addonPaid && taking;
+  const shut = awaiting && !taking;
   // Without a gateway, fall back to the event's payment link. Those payments are confirmed by the organisers.
-  const button = !cancelled && e.addonLabel && !x.addonPaid && !env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date() ? e.addonButtonId : null;
-  const link = !button && !cancelled && e.addonLabel && !x.addonPaid && !env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date() ? e.addonPaymentLink : null;
-  const canPay = !cancelled && e.addonLabel && !x.addonPaid && env.paymentsEnabled && (e.registrationClosesAt ?? e.startsAt) > new Date();
+  const button = payable && !env.paymentsEnabled ? e.addonButtonId : null;
+  const link = payable && !env.paymentsEnabled && !button ? e.addonPaymentLink : null;
+  const canPay = payable && env.paymentsEnabled;
   const steps = e.addonRequired ? ["Details", "Payment", "Confirmed"] : ["Details", "Confirmed"];
 
   return (
     <div className="container-x max-w-xl py-12">
-      <Flash ok={awaiting ? sp.ok : sp.ok === "pay_to_confirm" ? undefined : sp.ok} error={sp.error} />
+      <Flash ok={(awaiting && !shut) || sp.ok !== "pay_to_confirm" ? sp.ok : undefined} error={sp.error} />
       {/* Checks for the payment confirmation so the page updates by itself. */}
       <AutoRefresh active={awaiting} />
       <div className="card">
-        {!cancelled && <div className="mb-5"><Steps steps={steps} current={awaiting ? 1 : steps.length} /></div>}
+        {!cancelled && !shut && <div className="mb-5"><Steps steps={steps} current={awaiting ? 1 : steps.length} /></div>}
         {!cancelled && !awaiting && <span className="pop mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-good/15 text-good"><Tick size={34} circle={false} /></span>}
-        <p className="eyebrow">{cancelled ? "Cancelled" : awaiting ? "Last step: payment" : "You're registered"}</p>
+        <p className="eyebrow">{cancelled ? "Cancelled" : shut ? "Registration closed" : awaiting ? "Last step: payment" : "You're registered"}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{e.title}</h1>
         <p className="mt-2 text-sm text-muted">{fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)} IST<br />{e.location}</p>
         {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand">Open in Google Maps</a>}
@@ -48,8 +52,9 @@ export default async function RegisteredPage({ params, searchParams }: { params:
         {e.addonLabel && !cancelled && (
           <div className="mt-4 border-t border-line pt-4">
             <p className="mb-2 text-sm"><b>{e.addonLabel}:</b> {x.addonPaid ? "paid ✓" : `${inr(e.addonPriceInr)}${e.addonRequired ? "" : x.addon ? ", not paid yet" : " (optional)"}`}</p>
+            {shut && <p className="text-sm text-muted">Registration has closed, so this sign-up wasn&rsquo;t completed. If money left your account, please contact us.</p>}
             {/* Stays mounted after paying, so the button can turn into a tick before it goes. */}
-            {env.paymentsEnabled && <PayButton available={Boolean(canPay)} preload={env.paymentGateway === "RAZORPAY"} purchase={{ kind: "ADDON", token }} label={awaiting ? `Pay ${inr(e.addonPriceInr)} and register` : `Pay ${inr(e.addonPriceInr)}`} autoStart={awaiting && sp.ok === "pay_to_confirm"} />}
+            {env.paymentsEnabled && <PayButton available={Boolean(canPay)} preload={env.paymentGateway === "RAZORPAY"} purchase={{ kind: "ADDON", token }} label={awaiting ? `Pay ${inr(e.addonPriceInr)} and register` : `Pay ${inr(e.addonPriceInr)}`} autoStart={awaiting && !shut && sp.ok === "pay_to_confirm"} />}
             {canPay && awaiting && <p className="mt-2 text-xs text-muted">UPI, cards and net banking, secured by Razorpay. Your place is confirmed as soon as the payment goes through.</p>}
             {button && (
               <>
@@ -63,7 +68,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
                 <p className="mt-2 text-xs text-muted">On the payment page, use the same name, email and mobile number as above so we can match your payment. This page shows &ldquo;paid&rdquo; after the organisers confirm it.</p>
               </>
             )}
-            {!x.addonPaid && !env.paymentsEnabled && !link && !button && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t switched on yet. Please pay the organisers.</p>}
+            {taking && !x.addonPaid && !env.paymentsEnabled && !link && !button && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t switched on yet. Please pay the organisers.</p>}
           </div>
         )}
       </div>

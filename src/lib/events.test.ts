@@ -62,6 +62,14 @@ describe("register", () => {
     expect(await ev.register(eventId, users[0])).toBe("closed");
     expect(await ev.register("nope", users[0])).toBe("not_found");
   });
+  it("takes no new sign-ups once registration is closed, and keeps the places already taken", async () => {
+    await ev.register(eventId, users[0]);
+    await db.event.update({ where: { id: eventId }, data: { status: "CLOSED" } });
+    expect(await ev.register(eventId, users[1])).toBe("closed");
+    expect(await status(0)).toBe("GOING");
+    await ev.cancelRegistration(eventId, users[0]);
+    expect(await status(0)).toBe("CANCELLED");
+  });
   it("lets a member re-register after cancelling", async () => {
     await ev.register(eventId, users[0]);
     await ev.cancelRegistration(eventId, users[0]);

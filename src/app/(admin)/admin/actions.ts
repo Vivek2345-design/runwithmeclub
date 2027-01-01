@@ -85,7 +85,7 @@ export async function deleteMember(id: string) {
 const eventSchema = z.object({
   title: z.string().trim().min(3).max(120),
   type: z.enum(["GROUP_RUN", "RACE", "WORKSHOP", "SOCIAL"]),
-  status: z.enum(["DRAFT", "PUBLISHED", "CANCELLED"]),
+  status: z.enum(["DRAFT", "PUBLISHED", "CLOSED", "CANCELLED"]),
   startsAt: z.string(),
   endsAt: z.string().optional(),
   location: z.string().trim().min(2).max(200),
@@ -156,6 +156,16 @@ export async function updateEvent(id: string, formData: FormData) {
   revalidatePath("/events");
   revalidatePath("/");
   redirect(`/admin/events/${id}?ok=${notify ? "notified" : "updated"}`);
+}
+
+/** The one-click switch on an event's page: shut registration (the event stays on the website) or open it again. */
+export async function setRegistration(id: string, open: boolean) {
+  await requireStaff();
+  // A cancelled event stays cancelled: this only moves between the other states.
+  await db.event.updateMany({ where: { id, status: { not: "CANCELLED" } }, data: { status: open ? "PUBLISHED" : "CLOSED" } });
+  revalidatePath("/events");
+  revalidatePath("/");
+  redirect(`/admin/events/${id}?ok=${open ? "reg_opened" : "reg_closed"}`);
 }
 
 export async function deleteEvent(id: string) {

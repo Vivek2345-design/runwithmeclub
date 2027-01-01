@@ -33,6 +33,11 @@ describe("daily registration report", () => {
     expect(r.body).not.toContain("unpaid");
     expect(r.body).not.toContain("nextDay");
   });
+  it("still reports an event whose registration has been closed", async () => {
+    await db.event.update({ where: { slug: "r" }, data: { status: "CLOSED" } });
+    expect((await report.buildReport("2026-12-29"))!.body).toContain("Registered: 2");
+    await db.event.update({ where: { slug: "r" }, data: { status: "PUBLISHED" } });
+  });
   it("has nothing to say once the events are over", async () => {
     expect(await report.buildReport("2027-01-03")).toBeNull();
   });

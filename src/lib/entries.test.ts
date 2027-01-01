@@ -70,8 +70,8 @@ describe("registerEntry", () => {
   it("needs the waiver", async () => {
     expect((await en.registerEntry(eventId, { ...person(), waiverAccepted: false })).result).toBe("waiver");
   });
-  it("closes after the close date, for drafts and when the form is off", async () => {
-    for (const over of [{ registrationClosesAt: new Date(Date.now() - 1000) }, { status: "DRAFT" }, { openForm: false }]) {
+  it("closes after the close date, for drafts, once registration is closed and when the form is off", async () => {
+    for (const over of [{ registrationClosesAt: new Date(Date.now() - 1000) }, { status: "DRAFT" }, { status: "CLOSED" }, { openForm: false }]) {
       await newEvent(over);
       expect((await en.registerEntry(eventId, person())).result).toBe("closed");
     }

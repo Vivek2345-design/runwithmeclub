@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BarList, WeeklyBars } from "@/components/Charts";
 import { Avatar, Badge, Flash, PageHeader, StatCard } from "@/components/ui";
 import { db } from "@/lib/db";
+import { RUNNING_STATUSES } from "@/lib/event-status";
 import { fmtDate, fmtDateShort, timeAgo } from "@/lib/format";
 import { weeklyVolume } from "@/lib/metrics";
 import { RUN_TYPES, currentMonthRange, leaderboard, monthRangeIST } from "@/lib/queries";
@@ -31,7 +32,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     db.activity.aggregate({ where: { startDate: { gte: prev.start, lt: new Date(Math.min(prev.end.getTime(), prev.start.getTime() + (now.getTime() - range.start.getTime()))) }, sportType: { in: RUN_TYPES } }, _sum: { distance: true } }),
     db.activity.groupBy({ by: ["userId"], where: { startDate: { gte: d7 } } }),
     db.activity.findMany({ where: { startDate: { gte: d84 }, sportType: { in: RUN_TYPES } }, select: { startDate: true, movingTime: true, distance: true, load: true } }),
-    db.event.findMany({ where: { status: "PUBLISHED", startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 5, include: { _count: { select: { registrations: { where: { status: "GOING" } } } }, entries: { where: { status: "CONFIRMED" }, select: { addonPaid: true } } } }),
+    db.event.findMany({ where: { status: { in: RUNNING_STATUSES }, startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 5, include: { _count: { select: { registrations: { where: { status: "GOING" } } } }, entries: { where: { status: "CONFIRMED" }, select: { addonPaid: true } } } }),
     db.contactMessage.count({ where: { status: "NEW" } }),
     db.user.findMany({ where: { status: "ACTIVE", plan: { not: "FREE" }, membershipUntil: { gte: now, lte: soon } }, orderBy: { membershipUntil: "asc" }, take: 5 }),
     db.user.groupBy({ by: ["plan"], where: { status: "ACTIVE" }, _count: true }),

@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/client";
 import { PayButton } from "@/components/PayButton";
 import { OpenRegistrationForm } from "@/components/OpenRegistrationForm";
 import { entriesOpen, gendersFor } from "@/lib/entries";
+import { RUNNING_STATUSES } from "@/lib/event-status";
 import { registerForEvent } from "./register-actions";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -37,6 +38,9 @@ export default async function EventPage({ params, searchParams }: { params: Prom
 
   const past = e.startsAt.getTime() < Date.now();
   const open = e.status === "PUBLISHED" && !past;
+  // Still going ahead, even if registration is shut: people who are in can see their place and add it to a calendar.
+  const upcoming = RUNNING_STATUSES.includes(e.status) && !past;
+  const shut = e.status === "CLOSED" && !past;
   const t = EVENT_TYPES[e.type] ?? EVENT_TYPES.GROUP_RUN;
   // Open registration: a form on this page, no account. Names of people signing up this way are never listed.
   const form = e.openForm && !e.registrationUrl;
@@ -71,7 +75,8 @@ export default async function EventPage({ params, searchParams }: { params: Prom
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: e.location },
     description: e.description,
-    offers: { "@type": "Offer", price: e.priceInr, priceCurrency: "INR", url: e.registrationUrl ?? `${env.appUrl}/events/${e.slug}` },
+    // Only offered to search engines while sign-ups are actually being taken.
+    ...(open ? { offers: { "@type": "Offer", price: e.priceInr, priceCurrency: "INR", url: e.registrationUrl ?? `${env.appUrl}/events/${e.slug}` } } : {}),
     organizer: { "@type": "Organization", name: "RunWithMeClub", url: env.appUrl },
   };
 
@@ -82,7 +87,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       {e.bannerUrl ? (
         <div className="container-x pt-6">
           <Link href="/events" transitionTypes={["nav-back"]} className="draw-link text-sm text-muted hover:text-ink">&larr; All events</Link>
-          {(e.status === "CANCELLED" || past) && <span className="badge badge-warn ml-3">{e.status === "CANCELLED" ? "Cancelled" : "Past event"}</span>}
+          {(e.status === "CANCELLED" || past || shut) && <span className="badge badge-warn ml-3">{e.status === "CANCELLED" ? "Cancelled" : past ? "Past event" : "Registration closed"}</span>}
           {/* The banner carries the title and date, so it stands in for the heading block. Shown whole, never cropped. */}
           <h1 className="sr-only">{e.title}, {fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)}</h1>
           <ViewTransition name={`event-${e.slug}`} share="grow" default="none">
@@ -103,7 +108,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             <svg className="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 200 C 150 40, 250 260, 420 120 S 680 20, 840 130" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>
             <div className="container-x relative py-14">
               <Link href="/events" transitionTypes={["nav-back"]} className="draw-link text-sm text-white hover:text-white">&larr; All events</Link>
-              <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/55 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/55 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/55 !text-white">Past event</span>}</div>
+              <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/55 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/55 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/55 !text-white">Past event</span>}{shut && <span className="badge !bg-black/55 !text-white">Registration closed</span>}</div>
               <h1 className="mt-3 max-w-3xl text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
               <p className="mt-3 text-lg text-white">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
             </div>
@@ -122,17 +127,17 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="btn mt-4"><MapPin size={16} /> Open in Google Maps</a>}
           {form && (
             <section id="register" className="card target-glow mt-10 scroll-mt-24">
-              <h2 className="mb-1 text-xl font-bold">{e.addonRequired ? "Register" : "Register for free"}</h2>
-              {e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
+              <h2 className="mb-1 text-xl font-bold">{!formOpen ? "Registration" : e.addonRequired ? "Register" : "Register for free"}</h2>
+              {formOpen && e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
               {formOpen && !formFull ? (
                 <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob || Boolean(e.minAge)} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)} preloadCheckout={razorpay && e.addonRequired}
                   defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>
           )}
-          {club && (
+          {club && (open || goingCount > 0) && (
             <>
-          <h2 className="mt-10 text-xl font-bold">Who&rsquo;s going ({goingCount})</h2>
+          <h2 className="mt-10 text-xl font-bold">{past ? "Who went" : "Who\u2019s going"} ({goingCount})</h2>
           {goingCount === 0 ? (
             <p className="mt-3 text-sm text-muted">Be the first to register.</p>
           ) : (
@@ -161,7 +166,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               ) : e.registrationUrl ? (
                 e.capacity ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.capacity} places</span></li> : null
               ) : (
-                <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{goingCount}{e.capacity ? ` of ${e.capacity}` : ""} going{waitCount > 0 && <span className="text-muted"> &middot; {waitCount} waitlisted</span>}</span></li>
+                <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{goingCount}{e.capacity ? ` of ${e.capacity}` : ""} {past ? "went" : "going"}{waitCount > 0 && <span className="text-muted"> &middot; {waitCount} waitlisted</span>}</span></li>
               )}
             </ul>
 
@@ -173,7 +178,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </div>
             )}
             {formOpen && !formFull && <div className="border-t border-line pt-4"><a href="#register" className="btn btn-primary w-full">Register now</a></div>}
-            {open && club && (
+            {upcoming && club && (open || (mine && mine.status !== "CANCELLED")) && (
               <div className="border-t border-line pt-4">
                 {!user ? (
                   <Link href={`/login?next=${encodeURIComponent(`/events/${e.slug}`)}`} className="btn btn-primary w-full">Log in to register</Link>
@@ -192,7 +197,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             )}
             {!open && <p className="border-t border-line pt-4 text-sm text-muted">{e.status === "CANCELLED" ? "This event has been cancelled." : "Registration is closed for this event."}</p>}
           </div>
-          {open && <a href={`/events/${e.slug}/calendar.ics`} className="btn w-full"><CalendarPlus size={17} /> Add to calendar</a>}
+          {upcoming && <a href={`/events/${e.slug}/calendar.ics`} className="btn w-full"><CalendarPlus size={17} /> Add to calendar</a>}
         </aside>
       </div>
 

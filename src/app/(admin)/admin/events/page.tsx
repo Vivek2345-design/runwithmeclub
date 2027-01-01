@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge, EmptyState, Flash, PageHeader } from "@/components/ui";
 import { Pager } from "@/components/Pager";
 import { db } from "@/lib/db";
+import { statusBadge } from "@/lib/event-status";
 import { EVENT_TYPES, fmtDate, fmtTime, inr } from "@/lib/format";
 import { paging } from "@/lib/paging";
 import { requireStaff } from "@/lib/session";
@@ -39,9 +40,9 @@ export default async function AdminEvents({ searchParams }: { searchParams: Prom
               const going = of(e.id, "GOING");
               return (
                 <tr key={e.id}>
-                  <td><Link href={`/admin/events/${e.id}`} className="font-semibold hover:text-brand">{e.title}</Link><div className="text-xs text-muted">{EVENT_TYPES[e.type]?.label} &middot; {e.location}{e.registrationUrl && <> &middot; registers on external link</>}</div></td>
+                  <td className="min-w-56"><Link href={`/admin/events/${e.id}`} className="font-semibold hover:text-brand">{e.title}</Link><div className="text-xs text-muted">{EVENT_TYPES[e.type]?.label} &middot; {e.location}{e.registrationUrl && <> &middot; registers on external link</>}</div></td>
                   <td className="whitespace-nowrap text-muted">{fmtDate(e.startsAt)}<br />{fmtTime(e.startsAt)}</td>
-                  <td><Badge tone={e.status === "PUBLISHED" ? "badge-good" : e.status === "DRAFT" ? "badge-warn" : "badge-bad"}>{e.status === "PUBLISHED" ? "Published" : e.status === "DRAFT" ? "Draft" : "Cancelled"}</Badge></td>
+                  <td><Badge tone={statusBadge(e.status).tone}>{statusBadge(e.status).label}</Badge></td>
                   <td className="text-right tabular-nums">{e.openForm ? signedUp(e.id, e.addonRequired) : e.registrationUrl ? "\u2013" : <>{going?._all ?? 0}{e.capacity ? ` / ${e.capacity}` : ""}</>}</td>
                   <td className="text-right tabular-nums">{e.registrationUrl ? "\u2013" : (of(e.id, "WAITLIST")?._all ?? 0)}</td>
                   <td className="text-right tabular-nums">{e.registrationUrl ? "\u2013" : (going?.checkedInAt ?? 0)}</td>

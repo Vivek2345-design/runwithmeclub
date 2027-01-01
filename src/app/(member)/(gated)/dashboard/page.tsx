@@ -6,6 +6,7 @@ import { FitnessChart, WeeklyBars } from "@/components/Charts";
 import { LeaderboardList } from "@/components/Leaderboard";
 import { EmptyState, Flash, StatCard } from "@/components/ui";
 import { db } from "@/lib/db";
+import { RUNNING_STATUSES } from "@/lib/event-status";
 import { fmtDateShort, fmtDay, fmtMonth, fmtTime, fmtWeekday } from "@/lib/format";
 import { athleteOverview, currentMonthRange, leaderboard, monthDistanceKm } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
@@ -24,7 +25,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     monthDistanceKm(user.id, range.year, range.month),
     db.goal.findUnique({ where: { userId_year_month: { userId: user.id, year: range.year, month: range.month + 1 } } }),
     db.workout.findMany({ where: { userId: user.id, status: "PLANNED", date: { gte: new Date(Date.now() - 86400000) } }, orderBy: { date: "asc" }, take: 3 }),
-    db.registration.findMany({ where: { userId: user.id, status: { in: ["GOING", "WAITLIST"] }, event: { startsAt: { gte: new Date() }, status: "PUBLISHED" } }, include: { event: true }, orderBy: { event: { startsAt: "asc" } }, take: 3 }),
+    db.registration.findMany({ where: { userId: user.id, status: { in: ["GOING", "WAITLIST"] }, event: { startsAt: { gte: new Date() }, status: { in: RUNNING_STATUSES } } }, include: { event: true }, orderBy: { event: { startsAt: "asc" } }, take: 3 }),
     leaderboard(range, "DISTANCE", 50),
     db.announcement.findFirst({ orderBy: [{ pinned: "desc" }, { createdAt: "desc" }] }),
   ]);
