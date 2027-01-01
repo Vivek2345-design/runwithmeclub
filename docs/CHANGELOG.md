@@ -6,6 +6,7 @@ Newest first. "Unreleased" is built and tested but not yet on the live site.
 
 ### Changed
 - Registration fees and add-ons are paid only in the Razorpay checkout window on this website.
+- A fee typed in **Fee (₹)** on an open-registration event is now collected (before, it was only displayed).
 - Razorpay is used whenever its keys are set, even if PhonePe keys are also present.
 
 ### Removed

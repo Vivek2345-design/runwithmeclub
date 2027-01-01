@@ -7,6 +7,7 @@
 | Type check, lint, build | Pass |
 | Unit and integration tests | 273 of 273 pass (44 files) |
 | End to end against the built site | 19 of 19 pass |
+| In a browser, with a stand-in for Razorpay: a fee typed only in "Fee (₹)" is charged and confirmed; an optional add-on is paid; two different amounts are refused without losing what was typed | Pass |
 | A real or test-mode Razorpay payment | Not done |
 
 ## Wave 0

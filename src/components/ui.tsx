@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { hueFor, initials } from "@/lib/format";
 import { ShakeOnRender } from "./motion";
+import { FEE_CONFLICT } from "@/lib/open-fee";
 
 /** A tick that draws itself. */
 export function Tick({ size = 18, className = "", circle = true }: { size?: number; className?: string; circle?: boolean }) {
@@ -134,6 +135,7 @@ const MESSAGES: Record<string, string> = {
   cancelled: "Registration cancelled.",
   admin_only: "Only admins can do that.",
   invalid: "Please check the form and try again.",
+  fee_conflict: FEE_CONFLICT,
   too_many: "Too many attempts. Please wait a few minutes.",
   reg_closed: "Registration is closed. The event is on the website for visitors to see.",
   reg_opened: "Registration is open again.",

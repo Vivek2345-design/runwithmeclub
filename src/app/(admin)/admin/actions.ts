@@ -10,6 +10,7 @@ import { sendReport } from "@/lib/daily-report";
 import { dayKey } from "@/lib/metrics";
 import { db } from "@/lib/db";
 import { promoteWaitlistIds } from "@/lib/events";
+import { openFormFee } from "@/lib/open-fee";
 import { announceEvent } from "@/lib/announce";
 import { settlePhonepe } from "@/lib/payments";
 import { paymentEmail } from "@/lib/receipts";
@@ -134,28 +135,28 @@ const eventSchema = z.object({
 
 function parseEvent(formData: FormData) {
   const p = eventSchema.safeParse(Object.fromEntries(formData));
-  if (!p.success) return null;
+  if (!p.success) return "invalid";
   const startsAt = parseIstInput(p.data.startsAt);
   const endsAt = p.data.endsAt ? parseIstInput(p.data.endsAt) : null;
-  if (!startsAt || (p.data.endsAt && !endsAt) || (endsAt && endsAt <= startsAt)) return null;
+  if (!startsAt || (p.data.endsAt && !endsAt) || (endsAt && endsAt <= startsAt)) return "invalid";
   // A pasted link must be a real http(s) address; anything else (javascript:, data:, a typo) is rejected, not saved.
   const registrationUrl = p.data.registrationUrl ? safeHttpUrl(p.data.registrationUrl) : null;
-  if (p.data.registrationUrl && !registrationUrl) return null;
+  if (p.data.registrationUrl && !registrationUrl) return "invalid";
   const mapUrl = p.data.mapUrl ? safeHttpUrl(p.data.mapUrl) : null;
-  if (p.data.mapUrl && !mapUrl) return null;
-  const addonPaymentLink = p.data.addonPaymentLink ? safeHttpUrl(p.data.addonPaymentLink) : null;
-  if (p.data.addonPaymentLink && !addonPaymentLink) return null;
+  if (p.data.mapUrl && !mapUrl) return "invalid";
   const registrationClosesAt = p.data.registrationClosesAt ? parseIstInput(p.data.registrationClosesAt) : null;
-  if (p.data.registrationClosesAt && !registrationClosesAt) return null;
+  if (p.data.registrationClosesAt && !registrationClosesAt) return "invalid";
   const openForm = formData.get("openForm") === "on";
   const flags = Object.fromEntries((["askDob", "askEmergency", "binaryGender", "addonRequired"] as const).map((k) => [k, formData.get(k) === "on"])) as Record<"askDob" | "askEmergency" | "binaryGender" | "addonRequired", boolean>;
-  return { ...p.data, ...flags, addonButtonId: p.data.addonButtonId || null, addonPaymentLink, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
+  const fee = openFormFee({ openForm, registrationUrl, startsAt, priceInr: p.data.priceInr, addonLabel: p.data.addonLabel, addonPriceInr: p.data.addonPriceInr, addonRequired: flags.addonRequired });
+  if (!fee) return "fee_conflict";
+  return { ...p.data, ...flags, ...fee, mapUrl, registrationClosesAt, openForm, registrationUrl, startsAt, endsAt, distanceKm: p.data.distanceKm ?? null, capacity: p.data.capacity === null ? null : Math.round(p.data.capacity) };
 }
 
 export async function createEvent(formData: FormData) {
   const staff = await requirePermission("events");
   const d = parseEvent(formData);
-  if (!d) redirect("/admin/events/new?error=invalid");
+  if (typeof d === "string") redirect(`/admin/events/new?error=${d}`);
   let slug = slugify(d.title);
   if (await db.event.findUnique({ where: { slug } })) slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`;
   const e = await db.event.create({ data: { ...d, slug, createdById: staff.id } });
@@ -171,7 +172,7 @@ export async function createEvent(formData: FormData) {
 export async function updateEvent(id: string, formData: FormData) {
   const staff = await requirePermission("events");
   const d = parseEvent(formData);
-  if (!d) redirect(`/admin/events/${id}?error=invalid`);
+  if (typeof d === "string") redirect(`/admin/events/${id}?error=${d}`);
   await db.event.update({ where: { id }, data: d });
   await audit(staff, "event.updated", { type: "event", id }, `${d.title} (${d.status})`);
   for (const uid of await promoteWaitlistIds(id)) void eventEmail(uid, id, "promoted"); // a larger capacity may free places

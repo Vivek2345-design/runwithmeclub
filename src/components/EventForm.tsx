@@ -1,5 +1,6 @@
 import type { Event } from "@prisma/client";
 import { SubmitButton } from "./client";
+import { FeeCheck } from "./FeeCheck";
 import { Field } from "./ui";
 import { EVENT_TYPES, fmtDate, toIstInput } from "@/lib/format";
 
@@ -22,14 +23,14 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Distance (km)" htmlFor="distanceKm"><input id="distanceKm" name="distanceKm" type="number" step="0.1" min="0" className="input" defaultValue={e?.distanceKm ?? ""} /></Field>
         <Field label="Capacity" htmlFor="capacity" hint="Leave blank for unlimited."><input id="capacity" name="capacity" type="number" min="1" className="input" defaultValue={e?.capacity ?? ""} /></Field>
-        <Field label="Fee (₹)" htmlFor="priceInr" hint="0 = free."><input id="priceInr" name="priceInr" type="number" min="0" className="input" defaultValue={e?.priceInr ?? 0} /></Field>
+        <Field label="Fee (₹)" htmlFor="priceInr" hint="0 = free. Paid on this website through Razorpay."><input id="priceInr" name="priceInr" type="number" min="0" className="input" defaultValue={e?.priceInr ?? 0} /></Field>
       </div>
-      <Field label="Registration link (optional)" htmlFor="registrationUrl" hint="Where the Register now button should go, for example a Google Form or payment page. Leave blank to use the club&rsquo;s own registration.">
+      <Field label="Registration link (optional)" htmlFor="registrationUrl" hint="Where the Register now button should go, for example a Google Form. Leave blank so people register and pay on this website.">
         <input id="registrationUrl" name="registrationUrl" type="text" inputMode="url" className="input" maxLength={500} placeholder="https://forms.gle/..." defaultValue={e?.registrationUrl ?? ""} />
       </Field>
       <fieldset className="space-y-3 rounded-xl border border-line p-4">
         <legend className="px-1 text-sm font-bold">Registration form</legend>
-        <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="openForm" defaultChecked={e?.openForm} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" /><span><b>Open registration (no account needed)</b><br /><span className="text-muted">Collects name, email, mobile and gender on the event page, plus what you tick below. To charge a fee, enter it under Paid add-on and tick Payment is compulsory.</span></span></label>
+        <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="openForm" defaultChecked={e?.openForm} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" /><span><b>Open registration (no account needed)</b><br /><span className="text-muted">Collects name, email, mobile and gender on the event page, plus what you tick below. For a fee, fill in Fee (₹) above. For an optional extra, use the add-on boxes below. Both are paid through Razorpay.</span></span></label>
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           {([["askDob", "Ask date of birth", e?.askDob ?? false], ["askEmergency", "Ask emergency contact", e?.askEmergency ?? true], ["binaryGender", "Gender: Male / Female only", e?.binaryGender ?? false], ["addonRequired", "Payment is compulsory", e?.addonRequired ?? false]] as const).map(([n, l, on]) => (
             <label key={n} className="flex items-center gap-2"><input type="checkbox" name={n} defaultChecked={on} className="h-4 w-4 accent-[var(--brand)]" />{l}</label>
@@ -55,6 +56,7 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
           <span><b>Notify all members</b><br /><span className="text-muted">Emails every member who hasn&rsquo;t unsubscribed, and shows a &ldquo;new event&rdquo; popup the next time they visit. Sent once, and only when the event is Published and in the future.</span></span>
         </label>
       )}
+      <FeeCheck />
       <SubmitButton>{submit}</SubmitButton>
     </form>
   );
