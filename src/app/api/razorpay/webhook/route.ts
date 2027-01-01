@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { readCapped } from "@/lib/http";
-import { fulfilPayment, recordHostedPayment } from "@/lib/payments";
+import { fulfilPayment } from "@/lib/payments";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 import { paymentEmail } from "@/lib/receipts";
 
@@ -24,10 +24,9 @@ export async function POST(req: Request) {
   try {
     const pay = body.payload?.payment?.entity;
     if ((body.event === "payment.captured" || body.event === "order.paid") && pay && pay.status === "captured") {
-      let r: { result: string; paymentRowId?: string } = pay.order_id ? await fulfilPayment(pay.order_id, pay.id, pay.amount) : { result: "unknown_order" };
-      // Not an order this site created: it may come from a Payment Button or Link.
-      if (r.result === "unknown_order") r = await recordHostedPayment({ id: pay.id, orderId: pay.order_id, amount: pay.amount, email: pay.email, contact: pay.contact });
-      if ((r.result === "paid" || r.result === "needs_refund") && r.paymentRowId) void paymentEmail(r.paymentRowId);
+      // Only orders this site created are delivered; any other payment in the Razorpay account is left alone.
+      const r = pay.order_id ? await fulfilPayment(pay.order_id, pay.id, pay.amount) : null;
+      if ((r?.result === "paid" || r?.result === "needs_refund") && r.paymentRowId) void paymentEmail(r.paymentRowId);
     } else if (body.event === "payment.failed" && pay?.order_id) {
       // A later successful attempt on the same order still goes through.
       await db.payment.updateMany({ where: { gatewayOrderId: pay.order_id, status: "CREATED" }, data: { status: "FAILED" } });

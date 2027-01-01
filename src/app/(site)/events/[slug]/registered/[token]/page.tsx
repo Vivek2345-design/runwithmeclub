@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { PayButton } from "@/components/PayButton";
-import { RazorpayButton } from "@/components/RazorpayButton";
 import { Flash, Steps, Tick } from "@/components/ui";
 import { db } from "@/lib/db";
 import { entriesOpen } from "@/lib/entries";
@@ -28,9 +27,6 @@ export default async function RegisteredPage({ params, searchParams }: { params:
   const taking = e.status === "PUBLISHED" && (e.registrationClosesAt ?? e.startsAt) > new Date();
   const payable = !cancelled && Boolean(e.addonLabel) && !x.addonPaid && taking;
   const shut = awaiting && !taking;
-  // Without a gateway, fall back to the event's payment link. Those payments are confirmed by the organisers.
-  const button = payable && !env.paymentsEnabled ? e.addonButtonId : null;
-  const link = payable && !env.paymentsEnabled && !button ? e.addonPaymentLink : null;
   const canPay = payable && env.paymentsEnabled;
   const steps = e.addonRequired ? ["Details", "Payment", "Confirmed"] : ["Details", "Confirmed"];
 
@@ -56,19 +52,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
             {/* Stays mounted after paying, so the button can turn into a tick before it goes. */}
             {env.paymentsEnabled && <PayButton available={Boolean(canPay)} preload={env.paymentGateway === "RAZORPAY"} purchase={{ kind: "ADDON", token }} label={awaiting ? `Pay ${inr(e.addonPriceInr)} and register` : `Pay ${inr(e.addonPriceInr)}`} autoStart={awaiting && !shut && sp.ok === "pay_to_confirm"} />}
             {canPay && awaiting && <p className="mt-2 text-xs text-muted">UPI, cards and net banking, secured by Razorpay. Your place is confirmed as soon as the payment goes through.</p>}
-            {button && (
-              <>
-                <RazorpayButton buttonId={button} />
-                <p className="mt-2 text-xs text-muted">In the payment window, use the same email and mobile number as above so we can match your payment. Already paid? Don&rsquo;t pay again: refresh this page in a minute. If it still says not paid, the organisers will confirm it.</p>
-              </>
-            )}
-            {link && (
-              <>
-                <a href={link} target="_blank" rel="noopener noreferrer" className="btn btn-primary w-full">Pay {inr(e.addonPriceInr)}</a>
-                <p className="mt-2 text-xs text-muted">On the payment page, use the same name, email and mobile number as above so we can match your payment. This page shows &ldquo;paid&rdquo; after the organisers confirm it.</p>
-              </>
-            )}
-            {taking && !x.addonPaid && !env.paymentsEnabled && !link && !button && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t switched on yet. Please pay the organisers.</p>}
+            {taking && !x.addonPaid && !env.paymentsEnabled && x.addon && <p className="text-xs text-muted">Online payment isn&rsquo;t available right now. Please contact the organisers.</p>}
           </div>
         )}
       </div>

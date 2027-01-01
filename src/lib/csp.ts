@@ -1,9 +1,9 @@
 /**
  * The site's Content Security Policy. Scripts run only if they are this site's own files, carry the nonce made for
- * this one response, or come from Razorpay (checkout window and payment button).
+ * this one response, or come from Razorpay (its checkout window).
  */
 export function contentSecurityPolicy(nonce: string, { dev = false } = {}): string {
-  // The wildcard does not cover the bare domain, which the payment button also frames.
+  // The wildcard does not cover the bare domain, so it is listed as well.
   const razorpay = "https://razorpay.com https://*.razorpay.com";
   return [
     "default-src 'self'",

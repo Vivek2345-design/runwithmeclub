@@ -108,7 +108,7 @@ export async function entryEmail(entryId: string) {
   if (!x) return false;
   const e = x.event;
   const url = `${env.appUrl}/events/${e.slug}/registered/${x.token}`;
-  const addon = !x.addon ? "" : x.addonPaid ? `\n\n${e.addonLabel}: paid.` : `\n\n${e.addonLabel}: ${inr(e.addonPriceInr)}, not paid yet.${!env.paymentsEnabled && e.addonButtonId ? "\nPay from your registration page using the button below." : !env.paymentsEnabled && e.addonPaymentLink ? `\nPay here, using the same name and mobile number: ${e.addonPaymentLink}` : ""}`;
+  const addon = !x.addon ? "" : x.addonPaid ? `\n\n${e.addonLabel}: paid.` : `\n\n${e.addonLabel}: ${inr(e.addonPriceInr)}, not paid yet.`;
   const cancelled = x.status !== "CONFIRMED";
   const unpaid = !cancelled && e.addonRequired && !x.addonPaid;
   const opening = cancelled ? `Your registration for ${e.title} is cancelled. You can register again from your registration page.` : unpaid ? `You're almost there. Your registration for ${e.title} is complete only once your payment is received.` : `You're registered for ${e.title}.`;

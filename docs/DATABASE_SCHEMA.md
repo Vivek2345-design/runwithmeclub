@@ -171,8 +171,8 @@ status: DRAFT | PUBLISHED | CANCELLED
 | `registrationClosesAt` | DateTime, optional |  |
 | `addonLabel` | String, optional |  |
 | `addonPriceInr` | Int | default `0` |
-| `addonPaymentLink` | String, optional | A hosted payment page (e.g. Razorpay Payment Link) used while no gateway keys are set; staff mark payments by hand |
-| `addonButtonId` | String, optional | Razorpay Payment Button id ("pl_..."), shown instead of the link; also confirmed by hand |
+| `addonPaymentLink` | String, optional | Not used any more: every payment goes through the Razorpay API. Kept so that no data is lost |
+| `addonButtonId` | String, optional | Not used any more, kept like the one above |
 | `waiver` | String, optional |  |
 | `mapUrl` | String, optional |  |
 | `hue` | Int | default `18` |

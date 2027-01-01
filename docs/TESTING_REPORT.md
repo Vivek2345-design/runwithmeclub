@@ -1,6 +1,17 @@
 # Testing report
 
-1 January 2027. The Wave 0 work, not yet released, tested on a developer machine (Apple M4, Node 22) with sample data. **None of it has been run on the live site.**
+## Payments through the Razorpay API only (2 January 2027, not yet released)
+
+| Check | Result |
+| --- | --- |
+| Type check, lint, build | Pass |
+| Unit and integration tests | 273 of 273 pass (44 files) |
+| End to end against the built site | 19 of 19 pass |
+| A real or test-mode Razorpay payment | Not done |
+
+## Wave 0
+
+1 January 2027. Tested on a developer machine (Apple M4, Node 22) with sample data, then released the same evening. The sections below are from before the release.
 
 ## Automated checks
 
@@ -58,8 +69,8 @@ HTTP redirects to HTTPS; the script policy, HSTS and other security headers are 
 
 ## Still to verify at release
 
-- The migration on the live database (it only adds; make a verified backup first).
-- Emails from the new features, and one real payment.
+- Done at release: the database migration (the site came up healthy on it, after a backup).
+- Still open: the signed-in admin area on the live site, emails from the new features, and one real payment.
 - That a deploy while work is queued loses nothing.
 
 ## Repeat it

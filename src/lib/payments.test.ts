@@ -143,6 +143,10 @@ describe("webhook", () => {
   };
   const captured = (orderId: string, amount = 40000) => ({ event: "payment.captured", payload: { payment: { entity: { id: `pay_${orderId}`, order_id: orderId, amount, status: "captured" } } } });
 
+  it("leaves alone a payment the site did not start", async () => {
+    expect((await send(captured("order_made_elsewhere"))).status).toBe(200);
+    expect(await db.payment.count()).toBe(0);
+  });
   it("delivers when the member never came back, and ignores repeats", async () => {
     const e = await newEvent();
     const c = await start(e.id);
@@ -168,6 +172,16 @@ describe("webhook", () => {
     expect((await db.payment.findFirstOrThrow()).status).toBe("PAID");
     await send({ event: "refund.processed", payload: { refund: { entity: { payment_id: `pay_${c.orderId}`, amount: 40000 } } } });
     expect((await db.payment.findFirstOrThrow()).status).toBe("REFUNDED");
+  });
+});
+
+describe("gateway", () => {
+  it("is Razorpay even when PhonePe keys are present too", async () => {
+    const { env } = await import("./env");
+    vi.stubEnv("PHONEPE_CLIENT_ID", "cid");
+    vi.stubEnv("PHONEPE_CLIENT_SECRET", "csecret");
+    expect(env.paymentGateway).toBe("RAZORPAY");
+    vi.unstubAllEnvs();
   });
 });
 

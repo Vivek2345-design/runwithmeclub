@@ -59,10 +59,10 @@ export const env = {
       webhookPassword: process.env.PHONEPE_WEBHOOK_PASSWORD ?? "",
     };
   },
-  /** PhonePe is used when its keys are set, otherwise Razorpay, otherwise online payment is off. */
+  /** Razorpay takes every payment when its keys are set. PhonePe only if they are not. Otherwise payment is off. */
   get paymentGateway(): "PHONEPE" | "RAZORPAY" | null {
-    if (process.env.PHONEPE_CLIENT_ID && process.env.PHONEPE_CLIENT_SECRET) return "PHONEPE";
     if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) return "RAZORPAY";
+    if (process.env.PHONEPE_CLIENT_ID && process.env.PHONEPE_CLIENT_SECRET) return "PHONEPE";
     return null;
   },
   get paymentsEnabled() {

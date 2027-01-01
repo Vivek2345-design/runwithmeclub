@@ -127,9 +127,6 @@ const eventSchema = z.object({
   minAge: z.union([z.literal(""), z.coerce.number().int().min(1).max(100)]).optional().transform((v) => (typeof v === "number" ? v : null)),
   // A file shipped with the site (/banners/...) or a public https image.
   bannerUrl: z.string().trim().max(500).regex(/^($|\/banners\/[\w.-]+$|https:\/\/\S+$)/, "Use an https:// image link.").optional().transform((v) => v || null),
-  addonPaymentLink: z.string().trim().max(500).optional(),
-  // Only the id is accepted (never pasted HTML); the page builds Razorpay's script tag itself.
-  addonButtonId: z.string().trim().regex(/^(pl_[A-Za-z0-9]{6,30})?$/).optional(),
   mapUrl: z.string().trim().max(500).optional(),
   hue: z.preprocess((v) => Number(v), z.number().int().min(0).max(360)),
   description: z.string().trim().min(10).max(5000),

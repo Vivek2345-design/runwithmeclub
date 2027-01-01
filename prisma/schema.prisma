@@ -149,9 +149,8 @@ model Event {
   registrationClosesAt DateTime?
   addonLabel           String?
   addonPriceInr        Int          @default(0)
-  // A hosted payment page (e.g. Razorpay Payment Link) used while no gateway keys are set; staff mark payments by hand
+  // Not used any more (every payment goes through the Razorpay API). Kept so that no stored data is lost.
   addonPaymentLink     String?
-  // Razorpay Payment Button id ("pl_..."), shown instead of the link; also confirmed by hand
   addonButtonId        String?
   waiver               String?
   mapUrl               String?

@@ -2,7 +2,16 @@
 
 Newest first. "Unreleased" is built and tested but not yet on the live site.
 
-## Unreleased: Wave 0 foundations
+## Unreleased: every payment through the Razorpay API
+
+### Changed
+- Registration fees and add-ons are paid only in the Razorpay checkout window on this website.
+- Razorpay is used whenever its keys are set, even if PhonePe keys are also present.
+
+### Removed
+- The event fields "Razorpay Payment Button ID" and "Add-on payment link". Payments made on an old Payment Button or Link are no longer picked up by the site. The stored values are kept; no database change.
+
+## Wave 0 foundations
 
 ### Added
 - Two-step sign-in with an authenticator app and recovery codes. It can be required for staff.

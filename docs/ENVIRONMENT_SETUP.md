@@ -47,7 +47,7 @@ npm run typecheck && npm run lint && npm test && npm run build && npm run smoke
 | `DATABASE_POOL_SIZE` | No | Database connections per server (default 15) |
 | `CSP_REPORT_ONLY` | No | `true` logs blocked content instead of blocking it |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | For Razorpay | Online payment is off without the first two |
-| `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION`, `PHONEPE_ENV`, `PHONEPE_WEBHOOK_USERNAME`, `PHONEPE_WEBHOOK_PASSWORD` | For PhonePe | Used instead of Razorpay when set. Real money only when `PHONEPE_ENV=production` |
+| `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION`, `PHONEPE_ENV`, `PHONEPE_WEBHOOK_USERNAME`, `PHONEPE_WEBHOOK_PASSWORD` | For PhonePe | Used only when the Razorpay keys are empty. Real money only when `PHONEPE_ENV=production` |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_WEBHOOK_VERIFY_TOKEN` | For Strava | Members can link Strava |
 | `REQUIRE_STRAVA` | No | While Strava keys are set, members must connect it unless this is `false`. Staff are exempt |
 | `BACKUP_PASSPHRASE`, `RESTORE_DATABASE_URL` | Backups only | Set in your terminal for the backup and restore commands, not on the server |

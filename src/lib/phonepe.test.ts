@@ -4,6 +4,7 @@ import { setupTestSchema } from "../test/pg";
 
 process.env.SESSION_SECRET = "test-secret-for-unit-tests-only";
 process.env.APP_URL = "https://runwithme.club";
+process.env.RAZORPAY_KEY_ID = ""; // Razorpay wins whenever it has keys, so keep a local .env out of this
 process.env.PHONEPE_CLIENT_ID = "cid";
 process.env.PHONEPE_CLIENT_SECRET = "csecret";
 process.env.PHONEPE_WEBHOOK_USERNAME = "hookuser";

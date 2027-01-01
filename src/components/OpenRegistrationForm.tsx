@@ -70,12 +70,12 @@ export function OpenRegistrationForm({
         <legend className="label">Your registration</legend>
         {category && <p className="rounded-xl border border-line p-3 text-sm"><b>Distance:</b> {category}</p>}
         {addonRequired && addonLabel ? (
-          <p className="rounded-xl border border-line p-3 text-sm"><input type="hidden" name="addon" value="yes" /><b>{addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "UPI, cards and net banking. Your registration is complete once you've paid." : "Online payment isn't switched on yet. Please pay the organisers."}</span></p>
+          <p className="rounded-xl border border-line p-3 text-sm"><input type="hidden" name="addon" value="yes" /><b>{addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "UPI, cards and net banking. Your registration is complete once you've paid." : "Online payment isn't available right now. Please contact the organisers."}</span></p>
         ) : <p className="rounded-xl border border-line p-3 text-sm"><b>I am participating:</b> free</p>}
         {!addonRequired && addonLabel && (
           <label className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm transition-colors has-checked:border-brand has-checked:bg-brand-soft">
             <input type="checkbox" name="addon" value="yes" defaultChecked={v.addon === "yes"} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
-            <span><b>I want to opt for {addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "You'll pay online on the next page." : "Online payment isn't switched on yet. Please pay the organisers."}</span></span>
+            <span><b>I want to opt for {addonLabel}: ₹{addonPrice}</b><br /><span className="text-muted">{canPayOnline ? "You'll pay online on the next page." : "Online payment isn't available right now. Please contact the organisers."}</span></span>
           </label>
         )}
       </fieldset>
