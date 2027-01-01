@@ -43,7 +43,7 @@ export default async function HomePage() {
           <div>
             <p className="fade-up mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-muted">
               <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-good opacity-75" style={{ animation: "pulse-ring 1.8s infinite" }} /><span className="relative inline-flex h-2 w-2 rounded-full bg-good" /></span>
-              {stats.upcomingEvents > 0 ? `${stats.upcomingEvents} upcoming events, spots open` : "New members always welcome"}
+              {stats.openEvents > 0 ? `${stats.openEvents} upcoming ${stats.openEvents === 1 ? "event" : "events"}, spots open` : "New members always welcome"}
             </p>
             {/* The headline shrinks away as the page is scrolled. */}
             <div className="shrink-on-scroll">

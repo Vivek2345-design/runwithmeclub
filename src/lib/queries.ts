@@ -68,11 +68,12 @@ export async function challengeStandings(range: { start: Date; end: Date }, metr
 // The public home and about pages show these. They add up every run ever logged, so they are worked out once a minute.
 export const clubStats = remember(60_000, async () => {
   const { start, end } = currentMonthRange();
-  const [members, month, allTime, upcoming] = await Promise.all([
+  const [members, month, allTime, upcoming, open] = await Promise.all([
     db.user.count({ where: { status: "ACTIVE" } }),
     db.activity.aggregate({ where: { startDate: { gte: start, lt: end }, sportType: { in: RUN_TYPES }, user: { status: "ACTIVE" } }, _sum: { distance: true }, _count: { _all: true } }),
     db.activity.aggregate({ where: { sportType: { in: RUN_TYPES } }, _sum: { distance: true } }),
     db.event.count({ where: { status: { in: RUNNING_STATUSES }, startsAt: { gte: new Date() } } }),
+    db.event.count({ where: { status: "PUBLISHED", startsAt: { gte: new Date() } } }),
   ]);
   return {
     members,
@@ -80,6 +81,7 @@ export const clubStats = remember(60_000, async () => {
     runsThisMonth: month._count._all,
     kmAllTime: Math.round((allTime._sum.distance ?? 0) / 1000),
     upcomingEvents: upcoming,
+    openEvents: open, // still taking sign-ups
   };
 });
 

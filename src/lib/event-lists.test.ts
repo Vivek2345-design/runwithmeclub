@@ -37,6 +37,10 @@ describe("event lists", () => {
     expect(slugs(await q.pastEvents(10, { type: "RACE" }))).toEqual(["last-week"]);
     expect(slugs(await q.pastEvents(1))).toEqual(["closed-yesterday"]);
   });
+  it("says spots are open only for events still taking sign-ups", async () => {
+    const stats = await q.clubStats();
+    expect([stats.upcomingEvents, stats.openEvents]).toEqual([2, 1]);
+  });
   it("can include cancelled events in the full past list", async () => {
     expect(slugs(await q.pastEvents(10, { statuses: PUBLIC_STATUSES }))).toEqual(["closed-yesterday", "cancelled-yesterday", "last-week"]);
   });
