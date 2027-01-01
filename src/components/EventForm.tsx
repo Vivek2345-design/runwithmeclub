@@ -39,7 +39,7 @@ export function EventForm({ action, e, submit }: { action: (fd: FormData) => Pro
         <Field label="Minimum age (optional)" htmlFor="minAge" hint="Age on the day of the event. Leave empty for no limit."><input id="minAge" name="minAge" type="number" min={1} max={100} className="input" defaultValue={e?.minAge ?? ""} /></Field>
         <Field label="Distance / category (optional)" htmlFor="categoryLabel"><input id="categoryLabel" name="categoryLabel" className="input" maxLength={80} placeholder="8–10 km Run/Trek" defaultValue={e?.categoryLabel ?? ""} /></Field>
         <Field label="Registrations close (IST)" htmlFor="registrationClosesAt"><input id="registrationClosesAt" name="registrationClosesAt" type="datetime-local" className="input" defaultValue={e?.registrationClosesAt ? toIstInput(e.registrationClosesAt) : ""} /></Field>
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
           <Field label="Fee or paid add-on (optional)" htmlFor="addonLabel"><input id="addonLabel" name="addonLabel" className="input" maxLength={120} placeholder="Breakfast" defaultValue={e?.addonLabel ?? ""} /></Field>
           <Field label="Add-on price (₹)" htmlFor="addonPriceInr"><input id="addonPriceInr" name="addonPriceInr" type="number" min="0" className="input" defaultValue={e?.addonPriceInr ?? 0} /></Field>
         </div>

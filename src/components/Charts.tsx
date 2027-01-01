@@ -16,7 +16,7 @@ export function FitnessChart({ data }: { data: FitnessPoint[] }) {
 
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Fitness and fatigue over time">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Fitness and fatigue from ${first} to ${last}. Latest: fitness ${data[data.length - 1].ctl}, fatigue ${data[data.length - 1].atl}.`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="var(--line)" />
@@ -41,7 +41,8 @@ export function WeeklyBars({ data, metric }: { data: WeekBucket[]; metric: "hour
   const unit = metric === "hours" ? "h" : metric === "distanceKm" ? "km" : "";
   return (
     <div>
-      <div className="flex h-36 items-end gap-1.5" role="img" aria-label={`Weekly ${metric}`}>
+      <ul className="sr-only">{data.map((d) => <li key={d.weekStart}>Week of {d.weekStart}: {d[metric]}{unit}</li>)}</ul>
+      <div className="flex h-36 items-end gap-1.5" aria-hidden="true">
         {data.map((d) => (
           <div key={d.weekStart} className="flex h-full flex-1 flex-col justify-end" title={`Week of ${d.weekStart}: ${d[metric]}${unit}`}>
             <div className="rounded-t bg-teal" style={{ height: `${(d[metric] / max) * 100}%`, minHeight: d[metric] > 0 ? 2 : 0 }} />

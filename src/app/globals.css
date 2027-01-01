@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 /* ---------- Design tokens ---------- */
+/* Text colours meet WCAG 2.2 AA (4.5:1) on every surface they are used on; --field, the input border, meets 3:1. */
 :root {
   --bg: #f7f6f2;
   --surface: #ffffff;
@@ -8,15 +9,18 @@
   --ink: #12161c;
   --muted: #5d6877;
   --line: #e6e3da;
-  --brand: #f2541b;
+  --field: #85847d;
+  --brand: #c43d0b;
   --brand-ink: #ffffff;
   --brand-soft: #ffece3;
   --teal: #0f766e;
   --teal-soft: #dcf3ef;
   --lime: #c7f23a;
-  --good: #15803d;
-  --warn: #b45309;
+  --good: #166534;
+  --warn: #92400e;
   --bad: #b91c1c;
+  --grad-mid: #ea580c;
+  --grad-end: #0f766e;
   --shadow: 0 1px 2px rgb(18 22 28 / 0.05), 0 8px 24px -12px rgb(18 22 28 / 0.12);
   --shadow-lg: 0 2px 4px rgb(18 22 28 / 0.06), 0 24px 48px -20px rgb(18 22 28 / 0.25);
   color-scheme: light;
@@ -29,6 +33,7 @@
   --ink: #eef2f7;
   --muted: #93a1b3;
   --line: #232d3a;
+  --field: #627083;
   --brand: #ff6a33;
   --brand-ink: #1a0b04;
   --brand-soft: #2b1710;
@@ -38,6 +43,8 @@
   --good: #4ade80;
   --warn: #fbbf24;
   --bad: #f87171;
+  --grad-mid: #ff9a3d;
+  --grad-end: #d4ff4d;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
   --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.5), 0 24px 48px -20px rgb(0 0 0 / 0.7);
   color-scheme: dark;
@@ -48,6 +55,7 @@
     --bg: #0a0e13; --surface: #121820; --surface-2: #19212b; --ink: #eef2f7; --muted: #93a1b3;
     --line: #232d3a; --brand: #ff6a33; --brand-ink: #1a0b04; --brand-soft: #2b1710; --teal: #2dd4bf;
     --teal-soft: #0f2a27; --lime: #d4ff4d; --good: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    --field: #627083; --grad-mid: #ff9a3d; --grad-end: #d4ff4d;
     color-scheme: dark;
   }
 }
@@ -59,6 +67,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-field: var(--field);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
@@ -137,11 +146,11 @@ h1, h2, h3, .display { font-family: var(--font-display), var(--font-geist-sans),
 .btn-lg { padding: .85rem 1.5rem; font-size: 1rem; border-radius: .9rem; }
 
 .input {
-  width: 100%; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  width: 100%; border: 1px solid var(--field); background: var(--surface); color: var(--ink);
   border-radius: .7rem; padding: .6rem .8rem; font-size: .9rem; transition: border-color .15s, box-shadow .15s;
 }
-.input::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }
-.input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+.input::placeholder { color: var(--muted); }
+.input:focus { outline: 2px solid transparent; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
 textarea.input { min-height: 6rem; resize: vertical; }
 .label { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin-bottom: .3rem; }
 .hint { font-size: .75rem; color: var(--muted); margin-top: .25rem; }
@@ -157,7 +166,7 @@ textarea.input { min-height: 6rem; resize: vertical; }
 .badge-bad { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 
 .eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); }
-.grad-text { background: linear-gradient(100deg, var(--brand), #ff9a3d 60%, var(--lime)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.grad-text { background: linear-gradient(100deg, var(--brand), var(--grad-mid) 60%, var(--grad-end)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 .table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .table th { text-align: left; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: .6rem .75rem; border-bottom: 1px solid var(--line); white-space: nowrap; }

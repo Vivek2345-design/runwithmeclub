@@ -54,6 +54,14 @@ async function makeUser(expiresInMs = 3600e3) {
 beforeEach(() => vi.restoreAllMocks());
 
 describe("syncUser", () => {
+  it("imports activities with today's 11-digit Strava ids", async () => {
+    const u = await makeUser();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json([act(14_123_456_789, 1)]));
+    await sync.syncUser(u.id);
+    expect((await db.user.findUniqueOrThrow({ where: { id: u.id } })).syncStatus).toBe("IDLE");
+    expect(await db.activity.count({ where: { userId: u.id, stravaId: 14_123_456_789 } })).toBe(1);
+    await db.activity.deleteMany();
+  });
   it("imports activities across pages and scores load", async () => {
     const u = await makeUser();
     const page1 = Array.from({ length: 200 }, (_, i) => act(1000 + i, 300 - i));
@@ -160,5 +168,48 @@ describe("recomputeLoads", () => {
     // 3000 s at IF 1.0 = 83.3; before (no FTP) used the Ride default 0.65
     expect(after).toBeCloseTo(83.3, 0);
     expect(after).toBeGreaterThan(before);
+  });
+});
+
+describe("webhook deletions are confirmed with Strava first", () => {
+  const imported = async () => {
+    const u = await makeUser();
+    await db.activity.deleteMany();
+    await db.activity.create({ data: { userId: u.id, source: "STRAVA", stravaId: 555, name: "R", sportType: "Run", startDate: new Date(), distance: 1, movingTime: 1, elapsedTime: 1 } });
+    return u;
+  };
+
+  it("keeps an activity that still exists, and one Strava cannot answer about", async () => {
+    const u = await imported();
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(act(555, 1)));
+    expect(await sync.removeIfDeletedOnStrava(u, 555)).toBe(false);
+    spy.mockResolvedValue(json({}, 500));
+    expect(await sync.removeIfDeletedOnStrava(u, 555)).toBe(false);
+    expect(await db.activity.count()).toBe(1);
+  });
+
+  it("removes an activity Strava says is gone", async () => {
+    const u = await imported();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ message: "Record Not Found" }, 404));
+    expect(await sync.removeIfDeletedOnStrava(u, 555)).toBe(true);
+    expect(await db.activity.count()).toBe(0);
+  });
+
+  it("ignores a claim that the athlete left while their access still works, or our own app key is wrong", async () => {
+    let u = await imported();
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ id: 42 }));
+    expect(await sync.removeIfRevoked(u)).toBe(false);
+    u = await db.user.update({ where: { id: u.id }, data: { stravaTokenExpiresAt: new Date(0) } });
+    spy.mockImplementation(async () => json({ errors: [{ field: "client_secret" }] }, 401));
+    expect(await sync.removeIfRevoked(u)).toBe(false);
+    expect(await db.activity.count()).toBe(1);
+  });
+
+  it("removes the link and imported activities once Strava confirms access was withdrawn", async () => {
+    const u = await imported();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ message: "Authorization Error" }, 401));
+    expect(await sync.removeIfRevoked(u)).toBe(true);
+    expect(await db.activity.count()).toBe(0);
+    expect((await db.user.findUniqueOrThrow({ where: { id: u.id } })).stravaId).toBeNull();
   });
 });

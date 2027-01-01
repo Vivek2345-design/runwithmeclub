@@ -41,7 +41,7 @@ export function paceOrSpeed(sportType: string, distance: number, movingTime: num
   return formatPace(movingTime / (distance / 1000));
 }
 
-export const stravaUrl = (id: number) => `https://www.strava.com/activities/${id}`;
+export const stravaUrl = (id: number | bigint) => `https://www.strava.com/activities/${id}`;
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -82,3 +82,6 @@ export const EVENT_TYPES: Record<string, { label: string; tone: string }> = {
   WORKSHOP: { label: "Workshop", tone: "badge-teal" },
   SOCIAL: { label: "Social", tone: "badge-good" },
 };
+
+/** Text inside a calendar (.ics) file: backslashes, semicolons, commas and line breaks have to be escaped. */
+export const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");

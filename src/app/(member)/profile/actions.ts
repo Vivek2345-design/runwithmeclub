@@ -8,7 +8,8 @@ import { fields } from "@/lib/member-fields";
 import { decrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { destroySession, requireUser } from "@/lib/session";
+import { request } from "@/lib/http";
+import { createSession, destroySession, requireUser } from "@/lib/session";
 import { needsStravaConnection } from "@/lib/strava-gate";
 import { recomputeLoads } from "@/lib/sync";
 
@@ -62,7 +63,8 @@ export async function changePassword(formData: FormData) {
   if (next.length < 8 || next.length > 128) redirect("/profile?error=weak_password");
   if (next !== confirm) redirect("/profile?error=mismatch");
   if (!verifyPassword(current, user.passwordHash)) redirect("/profile?error=wrong_password");
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(next) } });
+  await db.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(next), sessionEpoch: { increment: 1 } } });
+  await createSession(user.id); // every other device is signed out; this one stays signed in
   redirect("/profile?ok=password_changed");
 }
 
@@ -72,7 +74,7 @@ export async function disconnectStrava() {
   if (needsStravaConnection({ role: user.role, stravaId: null }, env.requireStrava)) redirect("/profile?error=strava_required");
   if (user.stravaAccessToken && user.stravaTokenExpiresAt && user.stravaTokenExpiresAt > new Date()) {
     try {
-      await fetch("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ access_token: decrypt(user.stravaAccessToken) }) });
+      await request("https://www.strava.com/oauth/deauthorize", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ access_token: decrypt(user.stravaAccessToken) }) });
     } catch {}
   }
   await db.user.update({ where: { id: user.id }, data: { stravaId: null, stravaAccessToken: null, stravaRefreshToken: null, stravaTokenExpiresAt: null, syncStatus: "IDLE" } });
@@ -82,9 +84,11 @@ export async function disconnectStrava() {
 
 export async function deleteAccount(formData: FormData) {
   const user = await requireUser("/profile");
+  if (rateLimited(`pw:${user.id}`, 6, 15 * 60 * 1000)) redirect("/profile?error=too_many");
   if (!verifyPassword(String(formData.get("password") ?? ""), user.passwordHash)) redirect("/profile?error=wrong_password");
   if (user.role === "ADMIN" && (await db.user.count({ where: { role: "ADMIN", status: "ACTIVE" } })) <= 1) redirect("/profile?error=last_admin");
   await db.user.delete({ where: { id: user.id } });
+  await db.emailOutbox.deleteMany({ where: { to: user.email } }); // queued mail holds their address
   await destroySession();
   redirect("/");
 }

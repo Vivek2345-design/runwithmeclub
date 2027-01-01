@@ -23,7 +23,7 @@ export default async function AdminChallenges({ searchParams }: { searchParams: 
     <>
       <PageHeader title="Challenges" description="Create monthly or custom challenges. Every active member is entered automatically and ranked from their logged runs." />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_24rem]">
         <div className="space-y-3">
           {list.length === 0 && <EmptyState title="No challenges yet" text="Create one to get the club motivated." />}
           {list.map((c) => {

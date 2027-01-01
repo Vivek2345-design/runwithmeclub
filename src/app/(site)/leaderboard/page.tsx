@@ -45,7 +45,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <Link href={href({ m: ym(year, month + 1) })} scroll={false} className="btn btn-sm">Next &rarr;</Link>
         </div>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="card"><LeaderboardList rows={rows} unit={metric.unit} highlightId={user?.id} /></div>
         <aside className="space-y-4">
           {challenge && (

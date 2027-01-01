@@ -1,32 +1,35 @@
 import { Mail } from "lucide-react";
 import type { Metadata } from "next";
 import { ConfirmButton, SubmitButton } from "@/components/client";
+import { Pager } from "@/components/Pager";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmtDateTime } from "@/lib/format";
+import { paging } from "@/lib/paging";
 import { requireStaff } from "@/lib/session";
 import { blockMessageSender, deleteAllMessages, deleteMessage, setMessageStatus, unblockSender } from "../actions";
 
 export const metadata: Metadata = { title: "Messages" };
 export const dynamic = "force-dynamic";
 
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ view?: string; page?: string }> }) {
   await requireStaff();
   const sp = await searchParams;
   const archived = sp.view === "archived";
   const where = { status: archived ? "ARCHIVED" : { not: "ARCHIVED" } };
-  const [msgs, total, blocked] = await Promise.all([
-    db.contactMessage.findMany({ where, orderBy: { createdAt: "desc" }, take: 100 }),
-    db.contactMessage.count({ where }),
+  const total = await db.contactMessage.count({ where });
+  const page = paging(sp.page, total, 25);
+  const [msgs, blocked] = await Promise.all([
+    db.contactMessage.findMany({ where, orderBy: { createdAt: "desc" }, skip: page.skip, take: page.take }),
     db.blockedSender.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
+  const href = (n: number) => `/admin/messages?${new URLSearchParams({ ...(archived ? { view: "archived" } : {}), page: String(n) })}`;
   return (
     <>
       <PageHeader title="Messages" description="Enquiries sent through the Contact form." actions={<div className="flex flex-wrap gap-2">
         <a href={archived ? "/admin/messages" : "/admin/messages?view=archived"} className="btn btn-sm">{archived ? "Show inbox" : "Show archived"}</a>
         {total > 0 && <form action={deleteAllMessages.bind(null, archived ? "archived" : "inbox")}><ConfirmButton message={`Permanently delete all ${total} ${archived ? "archived" : "inbox"} messages? This cannot be undone.`}>Delete all ({total})</ConfirmButton></form>}
       </div>} />
-      {total > msgs.length && <p className="mb-3 text-sm text-muted">Showing the newest {msgs.length} of {total}.</p>}
       {msgs.length === 0 ? <EmptyState icon={<Mail size={22} />} title={archived ? "No archived messages" : "Inbox zero"} text="New enquiries will appear here." /> : (
         <ul className="space-y-3">{msgs.map((m) => (
           <li key={m.id} className={`card ${m.status === "NEW" ? "!border-brand/50" : ""}`}>
@@ -43,6 +46,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           </li>
         ))}</ul>
       )}
+      <Pager {...page} href={href} label="Message pages" />
       {blocked.length > 0 && (
         <section className="card mt-8">
           <h2 className="font-bold">Blocked senders ({blocked.length})</h2>

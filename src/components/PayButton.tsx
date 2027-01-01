@@ -70,7 +70,7 @@ export function PayButton({ purchase, label, className = "btn btn-primary w-full
         name: "RunWithMeClub",
         description: order.description,
         prefill: order.prefill,
-        theme: { color: "#f2541b" },
+        theme: { color: "#c43d0b" },
         modal: { ondismiss: () => setStage((s) => (s === "opening" ? "idle" : s)) },
         handler: async (r: RazorpayResponse) => {
           setStage("confirming");

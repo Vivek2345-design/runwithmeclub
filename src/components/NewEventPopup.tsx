@@ -2,7 +2,8 @@
 
 import { CalendarPlus, MapPin, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { useDialogFocus } from "./focus";
 
 export type PopupEvent = { slug: string; title: string; when: string; location: string; fee: string; hue: number };
 
@@ -10,26 +11,18 @@ export type PopupEvent = { slug: string; title: string; when: string; location: 
 export function NewEventPopup({ events, upTo, dismiss }: { events: PopupEvent[]; upTo: string; dismiss: (upTo: string) => Promise<void> }) {
   const [open, setOpen] = useState(true);
   const [, start] = useTransition();
-  const btn = useRef<HTMLButtonElement>(null);
 
   function close() {
     setOpen(false);
     start(() => { void dismiss(upTo); });
   }
 
-  useEffect(() => {
-    if (!open) return;
-    btn.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const box = useDialogFocus<HTMLDivElement>(open, close);
 
   if (!open) return null;
   const many = events.length > 1;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="new-event-title">
+    <div ref={box} className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="new-event-title">
       <button className="backdrop-in absolute inset-0 bg-black/55" aria-label="Close" tabIndex={-1} onClick={close} />
       <div className="pop-in relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
         <div className="flex items-center justify-between px-5 pt-5">
@@ -55,7 +48,7 @@ export function NewEventPopup({ events, upTo, dismiss }: { events: PopupEvent[];
           </ul>
           <div className="mt-5 flex gap-2">
             {!many && <Link href={`/events/${events[0].slug}`} onClick={close} className="btn btn-primary flex-1">View event</Link>}
-            <button ref={btn} className={`btn ${many ? "btn-primary flex-1" : ""}`} onClick={close}>{many ? "Got it" : "Not now"}</button>
+            <button data-autofocus className={`btn ${many ? "btn-primary flex-1" : ""}`} onClick={close}>{many ? "Got it" : "Not now"}</button>
           </div>
         </div>
       </div>

@@ -28,7 +28,7 @@ export default async function ConnectStravaPage({ searchParams }: { searchParams
           <li className="flex gap-3"><Trophy size={18} className="mt-0.5 shrink-0 text-brand" />You appear on the leaderboard and in challenges</li>
           <li className="flex gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-brand" />Read-only access. We can never post or change anything on Strava</li>
         </ul>
-        <a href="/api/strava/connect" className="btn btn-lg mt-8 w-full !border-transparent !bg-[#fc4c02] !text-white">Connect with Strava</a>
+        <a href="/api/strava/connect" className="btn btn-lg mt-8 w-full !border-transparent !bg-[#fc4c02] !text-[1.1875rem] !font-bold !text-white">Connect with Strava</a>
         <p className="mt-3 text-xs text-muted">You&rsquo;ll be taken to Strava to approve access, then brought straight back. You can disconnect later from Strava&rsquo;s settings.</p>
       </div>
     </div>

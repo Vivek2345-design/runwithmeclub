@@ -4,19 +4,17 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { hashPassword, rateLimited, safeNext, verifyPassword } from "@/lib/auth";
+import { clientIpFrom } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { mail, sendEmail } from "@/lib/email";
+import { mail, sendSecretEmail } from "@/lib/email";
 import { welcomeEmail } from "@/lib/notify";
 import { MIN_AGE, fields, parseDob } from "@/lib/member-fields";
-import { createResetToken, findValidToken } from "@/lib/reset";
+import { consumeResetToken, createResetToken, findValidToken } from "@/lib/reset";
 import { needsStravaConnection } from "@/lib/strava-gate";
 import { createSession, destroySession } from "@/lib/session";
 
-async function clientIp() {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip") ?? "local";
-}
+const clientIp = async () => clientIpFrom(await headers());
 
 const loginSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254), password: z.string().min(1).max(200) });
 
@@ -27,7 +25,11 @@ export async function login(formData: FormData) {
   if (!parsed.success) redirect(q("invalid_credentials"));
   const { email, password } = parsed.data;
 
-  if (rateLimited(`login:${await clientIp()}:${email}`, 8, 15 * 60 * 1000)) redirect(q("too_many"));
+  // Three ceilings: guessing one account from one place, spraying many accounts from one place, and many places
+  // guessing one account. Order matters: a blocked address stops adding to the account's own count.
+  const ip = await clientIp();
+  const window = 15 * 60 * 1000;
+  if (rateLimited(`login-ip:${ip}`, 40, window) || rateLimited(`login:${ip}:${email}`, 8, window) || rateLimited(`login-email:${email}`, 30, window)) redirect(q("too_many"));
 
   const user = await db.user.findUnique({ where: { email } });
   const ok = verifyPassword(password, user?.passwordHash);
@@ -105,7 +107,7 @@ export async function requestPasswordReset(formData: FormData) {
   const user = await db.user.findUnique({ where: { email: p.data.email } });
   if (user && user.status === "ACTIVE") {
     const token = await createResetToken(user.id);
-    void sendEmail(mail(user.email, "Reset your RunWithMeClub password", `Hi ${user.name.split(" ")[0]},\n\nWe got a request to reset your password. This link works for one hour and can be used once.\n\nIf you didn't ask for this, you can safely ignore this email.`, { label: "Choose a new password", url: `${env.appUrl}/reset-password/${token}` }));
+    void sendSecretEmail(mail(user.email, "Reset your RunWithMeClub password", `Hi ${user.name.split(" ")[0]},\n\nWe got a request to reset your password. This link works for one hour and can be used once.\n\nIf you didn't ask for this, you can safely ignore this email.`, { label: "Choose a new password", url: `${env.appUrl}/reset-password/${token}` }));
   }
   redirect("/forgot-password?ok=reset_sent");
 }
@@ -116,11 +118,7 @@ export async function resetPassword(token: string, formData: FormData) {
   const p = resetSchema.safeParse(Object.fromEntries(formData));
   if (!p.success) redirect(`/reset-password/${token}?error=weak_password`);
   if (p.data.password !== p.data.confirm) redirect(`/reset-password/${token}?error=mismatch`);
-  const t = await findValidToken(token);
-  if (!t) redirect("/forgot-password?error=reset_invalid");
-  await db.$transaction([
-    db.user.update({ where: { id: t.userId }, data: { passwordHash: hashPassword(p.data.password) } }),
-    db.passwordResetToken.deleteMany({ where: { userId: t.userId } }),
-  ]);
+  // Check first, so an invalid link never costs a password hash.
+  if (!(await findValidToken(token)) || !(await consumeResetToken(token, hashPassword(p.data.password)))) redirect("/forgot-password?error=reset_invalid");
   redirect("/login?ok=password_reset");
 }

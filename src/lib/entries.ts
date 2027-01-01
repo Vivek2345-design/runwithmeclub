@@ -61,17 +61,43 @@ export async function registerEntry(eventId: string, d: EntryInput): Promise<Ent
     // An unpaid attempt at a paid event is not a registration, so the person can simply start again.
     const paidUp = existing && (!e.addonRequired || existing.addonPaid);
     if (existing && existing.status === "CONFIRMED" && paidUp) return { result: "duplicate" as const, id: existing.id };
-    if (e.capacity !== null && (await tx.eventEntry.count({ where: { eventId, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } })) >= e.capacity) return { result: "full" as const };
+    if (await slotsGone(tx, e)) return { result: "full" as const };
+    // Knowing someone's email address is easy, so it proves nothing. A registration is changed, and its private
+    // link shown, only when the mobile number matches too and no money is on it. Otherwise nothing changes and the
+    // link goes to the address on file, whose owner can carry on from there.
+    if (existing && (existing.addonPaid || existing.phone !== d.phone)) return { result: "duplicate" as const, id: existing.id };
 
     const data = {
       name: d.name, email: d.email, phone: d.phone, gender: d.gender, dateOfBirth: d.dateOfBirth ? parseEventDob(d.dateOfBirth) : null, emergencyName: d.emergencyName, emergencyPhone: d.emergencyPhone,
-      addon: Boolean(e.addonLabel) && (e.addonRequired || d.addon || Boolean(existing?.addonPaid)), waiverAcceptedAt: e.waiver ? new Date() : null,
+      addon: Boolean(e.addonLabel) && (e.addonRequired || d.addon), waiverAcceptedAt: e.waiver ? new Date() : null,
       status: "CONFIRMED", token: randomBytes(24).toString("base64url"),
     };
     const row = existing
       ? await tx.eventEntry.update({ where: { id: existing.id }, data })
       : await tx.eventEntry.create({ data: { ...data, eventId } });
     return { result: "ok" as const, id: row.id, token: row.token };
+  });
+}
+
+type Tx = Pick<typeof db, "eventEntry">;
+
+/** True when the event has a limit and it is used up. With a compulsory fee, only paid sign-ups take a slot. */
+async function slotsGone(tx: Tx, e: { id: string; capacity: number | null; addonRequired: boolean }) {
+  return e.capacity !== null && (await tx.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } })) >= e.capacity;
+}
+
+/** For whoever holds the private link: puts a cancelled registration back, if there is still room. */
+export async function rejoinEntry(token: string): Promise<{ result: "ok" | "full" | "closed"; slug: string } | null> {
+  return db.$transaction(async (tx) => {
+    const x = await tx.eventEntry.findUnique({ where: { token }, select: { id: true, eventId: true, status: true } });
+    if (!x) return null;
+    await tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${x.eventId} FOR UPDATE`;
+    const e = await tx.event.findUniqueOrThrow({ where: { id: x.eventId } });
+    if (x.status === "CONFIRMED") return { result: "ok" as const, slug: e.slug };
+    if (!entriesOpen(e)) return { result: "closed" as const, slug: e.slug };
+    if (await slotsGone(tx, e)) return { result: "full" as const, slug: e.slug };
+    await tx.eventEntry.update({ where: { id: x.id }, data: { status: "CONFIRMED" } });
+    return { result: "ok" as const, slug: e.slug };
   });
 }
 
@@ -82,6 +108,9 @@ export async function entryEmail(entryId: string) {
   const e = x.event;
   const url = `${env.appUrl}/events/${e.slug}/registered/${x.token}`;
   const addon = !x.addon ? "" : x.addonPaid ? `\n\n${e.addonLabel}: paid.` : `\n\n${e.addonLabel}: ${inr(e.addonPriceInr)}, not paid yet.${!env.paymentsEnabled && e.addonButtonId ? "\nPay from your registration page using the button below." : !env.paymentsEnabled && e.addonPaymentLink ? `\nPay here, using the same name and mobile number: ${e.addonPaymentLink}` : ""}`;
-  const body = `Hi ${x.name.split(" ")[0]},\n\n${e.addonRequired && !x.addonPaid ? `You're almost there. Your registration for ${e.title} is complete only once your payment is received.` : `You're registered for ${e.title}.`}\n\n${fmtDateLong(e.startsAt)}, ${fmtTime(e.startsAt)} IST\n${e.location}${e.mapUrl ? `\nMap: ${e.mapUrl}` : ""}${addon}\n\nUse the button below to see your registration. Keep this link private.`;
-  return sendEmail(mail(x.email, `${e.addonRequired && !x.addonPaid ? "Payment pending" : "Registered"}: ${e.title}`, body, { label: "View my registration", url }));
+  const cancelled = x.status !== "CONFIRMED";
+  const unpaid = !cancelled && e.addonRequired && !x.addonPaid;
+  const opening = cancelled ? `Your registration for ${e.title} is cancelled. You can register again from your registration page.` : unpaid ? `You're almost there. Your registration for ${e.title} is complete only once your payment is received.` : `You're registered for ${e.title}.`;
+  const body = `Hi ${x.name.split(" ")[0]},\n\n${opening}\n\n${fmtDateLong(e.startsAt)}, ${fmtTime(e.startsAt)} IST\n${e.location}${e.mapUrl ? `\nMap: ${e.mapUrl}` : ""}${addon}\n\nUse the button below to see your registration. Keep this link private.`;
+  return sendEmail(mail(x.email, `${cancelled ? "Cancelled" : unpaid ? "Payment pending" : "Registered"}: ${e.title}`, body, { label: "View my registration", url }));
 }

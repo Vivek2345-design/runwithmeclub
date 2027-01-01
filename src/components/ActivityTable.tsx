@@ -3,7 +3,9 @@ import Link from "next/link";
 import { fmtDateShort, km, paceOrSpeed } from "@/lib/format";
 import { formatDuration } from "@/lib/metrics";
 
-export function ActivityTable({ rows }: { rows: Activity[] }) {
+type Row = Pick<Activity, "id" | "name" | "sportType" | "source" | "startDate" | "distance" | "movingTime" | "load">;
+
+export function ActivityTable({ rows }: { rows: Row[] }) {
   return (
     <div className="overflow-x-auto">
       <table className="table">

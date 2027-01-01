@@ -13,7 +13,8 @@ function secret() {
 }
 
 export async function createSession(userId: string) {
-  const token = await new SignJWT({ uid: userId })
+  const { sessionEpoch } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { sessionEpoch: true } });
+  const token = await new SignJWT({ uid: userId, v: sessionEpoch })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
@@ -39,7 +40,8 @@ export const getUser = cache(async () => {
     const { payload } = await jwtVerify(token, secret());
     if (typeof payload.uid !== "string") return null;
     const user = await db.user.findUnique({ where: { id: payload.uid }, include: { group: true } });
-    return user && user.status === "ACTIVE" ? user : null;
+    // Cookies issued before sessions were numbered count as 0, so nobody is signed out by the upgrade.
+    return user && user.status === "ACTIVE" && user.sessionEpoch === (payload.v ?? 0) ? user : null;
   } catch {
     return null;
   }

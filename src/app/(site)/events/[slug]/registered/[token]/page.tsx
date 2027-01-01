@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ConfirmButton } from "@/components/client";
+import { ConfirmButton, SubmitButton } from "@/components/client";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { PayButton } from "@/components/PayButton";
 import { RazorpayButton } from "@/components/RazorpayButton";
 import { Flash, Steps, Tick } from "@/components/ui";
 import { db } from "@/lib/db";
+import { entriesOpen } from "@/lib/entries";
 import { env } from "@/lib/env";
 import { fmtDate, fmtDateLong, fmtTime, inr } from "@/lib/format";
-import { cancelEntry } from "../../register-actions";
+import { cancelEntry, rejoin } from "../../register-actions";
 
 export const metadata: Metadata = { title: "Your registration", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Link href={`/events/${e.slug}`} className="btn" transitionTypes={["nav-back"]}>Back to event</Link>
         {!cancelled && !awaiting && e.startsAt > new Date() && <form action={cancelEntry.bind(null, token)}><ConfirmButton message="Cancel your registration? A paid add-on is not refunded automatically.">Cancel registration</ConfirmButton></form>}
+        {cancelled && entriesOpen(e) && <form action={rejoin.bind(null, token)}><SubmitButton className="btn btn-primary" pendingText="One moment…">Register again</SubmitButton></form>}
       </div>
     </div>
   );

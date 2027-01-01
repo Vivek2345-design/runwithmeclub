@@ -2,6 +2,7 @@
 // Docs: developer.phonepe.com -> Payment Gateway -> Website integration -> Standard Checkout
 import { createHash, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
+import { request } from "./http";
 
 const SANDBOX = "https://api-preprod.phonepe.com/apis/pg-sandbox";
 
@@ -17,11 +18,11 @@ async function accessToken(): Promise<string> {
   const c = env.phonepe;
   const key = `${c.production}:${c.clientId}`;
   if (cached && cached.key === key && cached.expiresAt - Date.now() > 60_000) return cached.token;
-  const res = await fetch(urls().token, {
+  const res = await request(urls().token, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: c.clientId, client_version: c.clientVersion, client_secret: c.clientSecret, grant_type: "client_credentials" }),
-  });
+  }, 2);
   if (!res.ok) throw new Error(`PhonePe authorisation failed (${res.status})`);
   const j = (await res.json()) as { access_token: string; expires_at?: number };
   cached = { token: j.access_token, expiresAt: (j.expires_at ?? 0) * 1000, key };
@@ -29,11 +30,11 @@ async function accessToken(): Promise<string> {
 }
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${urls().pg}${path}`, {
+  const res = await request(`${urls().pg}${path}`, {
     method: body ? "POST" : "GET",
     headers: { "Content-Type": "application/json", Authorization: `O-Bearer ${await accessToken()}` },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }, body ? 0 : 2);
   if (!res.ok) throw new Error(`PhonePe ${path} failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }

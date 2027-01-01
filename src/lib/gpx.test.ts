@@ -35,4 +35,22 @@ describe("parseGpx", () => {
     expect(g.movingSeconds).toBe(30);
     expect(g.elapsedSeconds).toBe(3600);
   });
+  it("skips points with impossible or unreadable coordinates", () => {
+    const bad = `<trkpt lat="1.2.3" lon="77"></trkpt><trkpt lat="95" lon="77"></trkpt><trkptx lat="12" lon="77"></trkptx>`;
+    const g = parseGpx(`<gpx><trk><trkseg>${bad}${pts}</trkseg></trk></gpx>`);
+    expect(g.points).toBe(11);
+    expect(Number.isFinite(g.distanceM)).toBe(true);
+  });
+  // These took minutes with the earlier pattern matching, blocking every other visitor.
+  it.each([
+    ["unclosed track points", "<trkpt "],
+    ["track points that never end", "<trkpt>"],
+    ["repeated track openings", "<trk>"],
+    ["repeated names", "<trk><name>"],
+  ])("rejects a 5 MB file of %s quickly", (_label, unit) => {
+    const xml = unit.repeat(Math.ceil((5 * 1024 * 1024) / unit.length));
+    const started = performance.now();
+    expect(() => parseGpx(xml)).toThrow(/No track points/);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
 });

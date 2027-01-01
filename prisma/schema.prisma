@@ -14,6 +14,8 @@ model User {
   id               String    @id @default(cuid())
   email            String    @unique
   passwordHash     String?
+  // Sign-in cookies carry this number. Raising it signs the account out everywhere (password changed or reset).
+  sessionEpoch     Int       @default(0)
   name             String
   role             String    @default("MEMBER")
   status           String    @default("ACTIVE")
@@ -77,7 +79,7 @@ model Activity {
   userId        String
   user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   source        String   @default("MANUAL")
-  stravaId      Int?     @unique
+  stravaId      BigInt?  @unique // Strava activity ids are past the 32-bit limit
   name          String
   sportType     String
   startDate     DateTime
@@ -158,6 +160,7 @@ model Registration {
   createdAt   DateTime  @default(now())
 
   @@unique([eventId, userId])
+  @@index([userId])
 }
 
 model Announcement {
@@ -223,6 +226,8 @@ model ContactMessage {
   body      String
   status    String   @default("NEW")
   createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
 }
 
 // Contact-form senders whose messages are dropped: a full address, or "@domain" for a whole domain.
@@ -295,6 +300,8 @@ model Payment {
 
   @@index([userId, eventId])
   @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([entryId])
 }
 
 // A sign-up through an event's open form. token is the unguessable key to the member's own confirmation page.
@@ -318,4 +325,24 @@ model EventEntry {
   createdAt        DateTime @default(now())
 
   @@unique([eventId, email])
+  @@index([eventId, createdAt])
+}
+
+// Emails on their way: written before the first try, so a failure or a restart cannot lose one.
+// status: PENDING (will be tried again) | SENT | DEAD (gave up; listed in Admin -> Send email)
+model EmailOutbox {
+  id            String    @id @default(cuid())
+  to            String
+  subject       String
+  text          String
+  html          String
+  replyTo       String?
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  sentAt        DateTime?
+
+  @@index([status, nextAttemptAt])
 }

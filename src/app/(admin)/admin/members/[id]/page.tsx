@@ -33,7 +33,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         actions={<>{u.status === "SUSPENDED" && <Badge tone="badge-bad">Suspended</Badge>}<Badge tone="badge-brand">{PLANS[u.plan as PlanKey]?.name}</Badge><Badge tone="badge-teal">{u.role}</Badge></>} />
       <Flash ok={sp.ok} error={sp.error} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard label="Runs logged" value={o.activities.length} />

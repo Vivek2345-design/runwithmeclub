@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { rateLimited } from "@/lib/auth";
+import { clientIpFrom } from "@/lib/client-ip";
 import { CONTACT_EMAIL } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { mail, sendEmail } from "@/lib/email";
@@ -20,8 +21,7 @@ const schema = z.object({
 export async function sendMessage(formData: FormData) {
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) redirect("/contact?error=invalid");
-  const h = await headers();
-  const ip = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = clientIpFrom(await headers());
   if (rateLimited(`contact:${ip}`, 4, 60 * 60 * 1000)) redirect("/contact?error=too_many");
   const { name, email, subject, body } = parsed.data;
   // Junk is dropped with the normal "sent" answer, so a bot learns nothing from it.

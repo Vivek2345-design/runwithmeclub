@@ -2,6 +2,7 @@ import type { User } from "@prisma/client";
 import { db } from "./db";
 import { decrypt, encrypt } from "./crypto";
 import { env } from "./env";
+import { request } from "./http";
 
 const OAUTH = "https://www.strava.com/oauth";
 const API = "https://www.strava.com/api/v3";
@@ -9,6 +10,13 @@ const API = "https://www.strava.com/api/v3";
 export class StravaRateLimitError extends Error {
   constructor() {
     super("Strava rate limit reached");
+  }
+}
+
+export class StravaError extends Error {
+  /** `revoked` is true when Strava says the athlete's access is no longer valid. */
+  constructor(what: string, readonly status: number, readonly revoked = false) {
+    super(`Strava ${what} failed (${status})`);
   }
 }
 
@@ -49,7 +57,7 @@ export function authorizeUrl(state: string): string {
 }
 
 async function tokenRequest(body: Record<string, string>): Promise<StravaTokenResponse> {
-  const res = await fetch(`${OAUTH}/token`, {
+  const res = await request(`${OAUTH}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -59,7 +67,11 @@ async function tokenRequest(body: Record<string, string>): Promise<StravaTokenRe
     }),
   });
   if (res.status === 429) throw new StravaRateLimitError();
-  if (!res.ok) throw new Error(`Strava token request failed (${res.status})`);
+  if (!res.ok) {
+    // Only a bad refresh token means the athlete withdrew access; a bad app key is our own mistake.
+    const body = (await res.json().catch(() => null)) as { errors?: { field?: string }[] } | null;
+    throw new StravaError("token request", res.status, Boolean(body?.errors?.some((e) => e.field === "refresh_token")));
+  }
   return res.json();
 }
 
@@ -91,9 +103,9 @@ export async function accessTokenFor(user: User): Promise<string> {
 }
 
 async function apiGet<T>(token: string, path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const res = await request(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } }, 2);
   if (res.status === 429) throw new StravaRateLimitError();
-  if (!res.ok) throw new Error(`Strava API ${path} failed (${res.status})`);
+  if (!res.ok) throw new StravaError(`API ${path}`, res.status, res.status === 401);
   return res.json();
 }
 
@@ -103,4 +115,8 @@ export function listActivities(token: string, afterEpoch: number, page: number) 
 
 export function getActivity(token: string, id: number) {
   return apiGet<StravaActivity>(token, `/activities/${id}`);
+}
+
+export function getAthlete(token: string) {
+  return apiGet<{ id: number }>(token, "/athlete");
 }

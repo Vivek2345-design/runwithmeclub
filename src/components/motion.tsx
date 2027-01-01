@@ -117,7 +117,7 @@ export function NavBar({ items }: { items: readonly (readonly [string, string])[
   const active = items.find(([href]) => path === href || path.startsWith(`${href}/`))?.[0] ?? null;
   const { box, mark } = useGlide(active, "line");
   return (
-    <nav ref={box} className="glide hidden items-center gap-1 md:flex" aria-label="Main">
+    <nav ref={box} className="glide hidden items-center gap-1 lg:flex" aria-label="Main">
       {items.map(([href, label]) => (
         <Link key={href} href={href} data-active={href === active ? "" : undefined} aria-current={href === active ? "page" : undefined}
           className={`nav-link rounded-lg px-3 py-2 text-sm font-medium hover:bg-surface-2 hover:text-ink ${href === active ? "text-ink" : "text-muted"}`}>

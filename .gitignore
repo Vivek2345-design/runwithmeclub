@@ -46,3 +46,9 @@ next-env.d.ts
 /prisma/dev.db*
 .dev-credentials.txt
 /.pgdata/
+
+# local benchmark output
+.bench/
+
+# database backups hold personal data
+backups/

@@ -23,7 +23,7 @@ export default async function AdminWorkouts({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Training plans" description="Schedule workouts for one member, a pace group or the whole club. They show up on each member's plan and calendar." />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="grid gap-6 xl:grid-cols-[26rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[26rem_minmax(0,1fr)]">
         <section className="card h-fit">
           <h2 className="mb-4 font-bold">Assign a workout</h2>
           <form action={assignWorkout} className="space-y-4">
@@ -51,7 +51,7 @@ export default async function AdminWorkouts({ searchParams }: { searchParams: Pr
           <h2 className="mb-2 px-2 font-bold sm:px-0">Upcoming scheduled workouts</h2>
           {upcoming.length === 0 ? <EmptyState title="Nothing scheduled" text="Use the form to add the first workout." /> : (
             <div className="overflow-x-auto"><table className="table">
-              <thead><tr><th>Date</th><th>Workout</th><th>Member</th><th>Status</th><th /></tr></thead>
+              <thead><tr><th>Date</th><th>Workout</th><th>Member</th><th>Status</th><th className="relative"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>{upcoming.map((w) => (
                 <tr key={w.id}>
                   <td className="whitespace-nowrap text-muted">{fmtDate(w.date)}</td>

@@ -26,6 +26,7 @@ export function generateTempPassword(): string {
 
 // Small in-memory limiter for login/signup/contact. For multiple server instances, move this to Redis.
 const hits = new Map<string, number[]>();
+let sweptAt = 0;
 
 export function rateLimited(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
@@ -36,7 +37,11 @@ export function rateLimited(key: string, max: number, windowMs: number): boolean
   }
   recent.push(now);
   hits.set(key, recent);
-  if (hits.size > 5000) for (const [k, v] of hits) if (v.every((t) => now - t >= windowMs)) hits.delete(k);
+  // Clearing out old keys walks the whole map, so a flood of new keys must not trigger it on every request.
+  if (hits.size > 5000 && now - sweptAt > 60_000) {
+    sweptAt = now;
+    for (const [k, v] of hits) if (v.every((t) => now - t >= windowMs)) hits.delete(k);
+  }
   return false;
 }
 

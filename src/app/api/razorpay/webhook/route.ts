@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { readCapped } from "@/lib/http";
 import { fulfilPayment, recordHostedPayment } from "@/lib/payments";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 import { paymentEmail } from "@/lib/receipts";
@@ -6,7 +7,8 @@ import { paymentEmail } from "@/lib/receipts";
 // Razorpay calls this server-to-server, so a payment still counts if the member closes the window early.
 // A 500 makes Razorpay retry later, which is safe because fulfilment happens only once.
 export async function POST(req: Request) {
-  const raw = await req.text();
+  const raw = await readCapped(req);
+  if (raw === null) return new Response("Too large", { status: 413 });
   if (!verifyWebhookSignature(raw, req.headers.get("x-razorpay-signature") ?? "")) return new Response("Invalid signature", { status: 400 });
 
   let body: {

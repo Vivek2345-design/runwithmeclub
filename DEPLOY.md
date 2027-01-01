@@ -82,12 +82,7 @@ Do not set `ADMIN_EMAILS` on the live site: email addresses are not verified at 
 
 ## 8. Backups and monitoring [you]
 
-- **Backups:** in Railway, open the Postgres service and enable **Backups** if your plan offers them. Also take a manual copy now and then. From your laptop (needs `psql` tools; copy `DATABASE_PUBLIC_URL` from the Postgres service's Variables):
-
-```bash
-pg_dump "$DATABASE_PUBLIC_URL" --no-owner -f runwithmeclub-backup-$(date +%F).sql
-```
-
+- **Backups and recovery:** follow [docs/OPERATIONS.md](docs/OPERATIONS.md) (Railway backups plus your own encrypted, verified copy).
 - **Uptime alert:** create a free monitor at uptimerobot.com for `https://runwithme.club/api/health` with email alerts to you.
 
 ## 9. Updating the site later
@@ -158,10 +153,9 @@ Notes: memberships are one-off monthly payments (no auto-renewal), and a lapsed 
 
 ## Known limits
 
-- Logins, password resets and the contact form are rate-limited in memory, which is fine for one server but resets on restart. Move to Redis if you ever run several instances.
+- Logins, password resets and the contact form are rate-limited in memory, which is fine for one server but resets on restart. Move to a shared store if you ever run several.
 - Email addresses are not verified at signup (a password-reset email still only reaches the real owner).
-- There is no online payment yet; memberships and event fees are recorded by admins. Razorpay is the natural next step.
-- Event reminder emails (for example "tomorrow's run") need a scheduled job; registration and waitlist emails already work.
+- Event reminder emails (for example "tomorrow's run") are not built; registration and waitlist emails work.
 
 ## Open registration events (no account needed)
 

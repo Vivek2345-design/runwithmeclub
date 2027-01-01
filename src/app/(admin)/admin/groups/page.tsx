@@ -26,13 +26,13 @@ export default async function GroupsPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Pace groups" description="Organise members by pace or purpose, then assign workouts to a whole group at once." />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="grid gap-4 sm:grid-cols-2">
           {groups.length === 0 && <div className="sm:col-span-2"><EmptyState title="No groups yet" text="Create your first pace group, for example 'Easy 6:30/km'." /></div>}
           {groups.map((g) => (
             <div key={g.id} className="card" style={{ borderTop: `4px solid ${g.color}` }}>
               <div className="flex items-start justify-between gap-2"><h2 className="text-lg font-bold">{g.name}</h2><span className="badge">{g._count.members} members</span></div>
-              {g.paceLabel && <p className="mt-1 text-sm font-semibold" style={{ color: g.color }}>{g.paceLabel}</p>}
+              {g.paceLabel && <p className="mt-1 text-sm font-semibold">{g.paceLabel}</p>}
               {g.description && <p className="mt-2 text-sm text-muted">{g.description}</p>}
               <div className="mt-4 flex gap-2"><Link href={`/admin/members?group=${g.id}`} className="btn btn-sm">View members</Link><form action={deleteGroup.bind(null, g.id)}><ConfirmButton message={`Delete the ${g.name} group? Members stay in the club but lose this group.`} className="btn btn-sm btn-ghost btn-danger">Delete</ConfirmButton></form></div>
               <details className="mt-3 rounded-xl border border-line">

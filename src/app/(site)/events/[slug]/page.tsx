@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ViewTransition } from "react";
+import { ViewTransition, cache } from "react";
 import { StickyCta } from "@/components/motion";
 import { Avatar, Flash } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
@@ -20,12 +20,8 @@ import { cancelRsvp, rsvp } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-async function load(slug: string) {
-  return db.event.findUnique({
-    where: { slug },
-    include: { registrations: { where: { status: { in: ["GOING", "WAITLIST"] } }, orderBy: { createdAt: "asc" }, include: { user: { select: { id: true, name: true } } } } },
-  });
-}
+// generateMetadata and the page both need the event; React's cache makes that one query for each request.
+const load = cache((slug: string) => db.event.findUnique({ where: { slug } }));
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const e = await load((await params).slug);
@@ -39,18 +35,25 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const [e, user] = await Promise.all([load(slug), getUser()]);
   if (!e || e.status === "DRAFT") notFound();
 
-  const going = e.registrations.filter((r) => r.status === "GOING");
-  const waitlist = e.registrations.filter((r) => r.status === "WAITLIST");
-  const mine = user ? e.registrations.find((r) => r.userId === user.id) : undefined;
-  const full = e.capacity !== null && going.length >= e.capacity;
   const past = e.startsAt.getTime() < Date.now();
   const open = e.status === "PUBLISHED" && !past;
-  // With online payment on, a paid event needs a payment first (unless this member already paid and later cancelled).
-  const needsPayment = env.paymentsEnabled && e.priceInr > 0 && !(user && (await hasPaidForEvent(user.id, e.id)));
   const t = EVENT_TYPES[e.type] ?? EVENT_TYPES.GROUP_RUN;
   // Open registration: a form on this page, no account. Names of people signing up this way are never listed.
   const form = e.openForm && !e.registrationUrl;
-  const taken = form ? await db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } }) : 0;
+  // Members register with their club account on everything else that isn't an outside sign-up page.
+  const club = !e.registrationUrl && !form;
+  const [counts, faces, mine, paid, taken] = await Promise.all([
+    club ? db.registration.groupBy({ by: ["status"], where: { eventId: e.id, status: { in: ["GOING", "WAITLIST"] } }, _count: { _all: true } }) : [],
+    club ? db.registration.findMany({ where: { eventId: e.id, status: "GOING" }, orderBy: { createdAt: "asc" }, take: 30, select: { id: true, user: { select: { name: true } } } }) : [],
+    club && user ? db.registration.findUnique({ where: { eventId_userId: { eventId: e.id, userId: user.id } }, select: { status: true } }) : null,
+    env.paymentsEnabled && e.priceInr > 0 && user ? hasPaidForEvent(user.id, e.id) : false,
+    form ? db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } }) : 0,
+  ]);
+  const goingCount = counts.find((c) => c.status === "GOING")?._count._all ?? 0;
+  const waitCount = counts.find((c) => c.status === "WAITLIST")?._count._all ?? 0;
+  const full = e.capacity !== null && goingCount >= e.capacity;
+  // With online payment on, a paid event needs a payment first (unless this member already paid and later cancelled).
+  const needsPayment = env.paymentsEnabled && e.priceInr > 0 && !paid;
   const formOpen = form && entriesOpen(e);
   const formFull = form && e.capacity !== null && taken >= e.capacity;
   // Where the register bar that follows the reader down the page should lead.
@@ -95,19 +98,21 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       ) : (
         <ViewTransition name={`event-${e.slug}`} share="grow" default="none">
           <div className="relative overflow-hidden text-white" style={{ background: `linear-gradient(135deg, hsl(${e.hue} 85% 48%), hsl(${(e.hue + 40) % 360} 75% 30%))` }}>
+            {/* Keeps the white title readable whatever colour the admin picked. */}
+            <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/50 to-black/25" aria-hidden="true" />
             <svg className="absolute inset-0 h-full w-full opacity-20" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 200 C 150 40, 250 260, 420 120 S 680 20, 840 130" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></svg>
             <div className="container-x relative py-14">
-              <Link href="/events" transitionTypes={["nav-back"]} className="draw-link text-sm text-white/80 hover:text-white">&larr; All events</Link>
-              <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/35 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/35 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/35 !text-white">Past event</span>}</div>
+              <Link href="/events" transitionTypes={["nav-back"]} className="draw-link text-sm text-white hover:text-white">&larr; All events</Link>
+              <div className="mt-4 flex flex-wrap items-center gap-2"><span className="badge !bg-black/55 !text-white backdrop-blur">{t.label}</span>{e.status === "CANCELLED" && <span className="badge !bg-black/55 !text-white">Cancelled</span>}{past && e.status !== "CANCELLED" && <span className="badge !bg-black/55 !text-white">Past event</span>}</div>
               <h1 className="mt-3 max-w-3xl text-4xl font-extrabold sm:text-5xl">{e.title}</h1>
-              <p className="mt-3 text-lg text-white/90">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
+              <p className="mt-3 text-lg text-white">{fmtDateLong(e.startsAt)} &middot; {fmtTime(e.startsAt)}</p>
             </div>
           </div>
         </ViewTransition>
       )}
       </div>
 
-      <div className="container-x grid gap-8 py-10 lg:grid-cols-[1fr_22rem]">
+      <div className="container-x grid grid-cols-1 gap-8 py-10 lg:grid-cols-[1fr_22rem]">
         <div>
           <Flash ok={sp.ok} error={sp.error} />
           <h2 className="text-xl font-bold">About this event</h2>
@@ -125,17 +130,17 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>
           )}
-          {!e.registrationUrl && !form && (
+          {club && (
             <>
-          <h2 className="mt-10 text-xl font-bold">Who&rsquo;s going ({going.length})</h2>
-          {going.length === 0 ? (
+          <h2 className="mt-10 text-xl font-bold">Who&rsquo;s going ({goingCount})</h2>
+          {goingCount === 0 ? (
             <p className="mt-3 text-sm text-muted">Be the first to register.</p>
           ) : (
             <ul className="mt-4 flex flex-wrap gap-3">
-              {going.slice(0, 30).map((r) => (
+              {faces.map((r) => (
                 <li key={r.id} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm"><Avatar name={r.user.name} size={26} />{publicName(r.user.name)}</li>
               ))}
-              {going.length > 30 && <li className="self-center text-sm text-muted">+{going.length - 30} more</li>}
+              {goingCount > faces.length && <li className="self-center text-sm text-muted">+{goingCount - faces.length} more</li>}
             </ul>
           )}
             </>
@@ -156,7 +161,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               ) : e.registrationUrl ? (
                 e.capacity ? <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{e.capacity} places</span></li> : null
               ) : (
-                <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{going.length}{e.capacity ? ` of ${e.capacity}` : ""} going{waitlist.length > 0 && <span className="text-muted"> &middot; {waitlist.length} waitlisted</span>}</span></li>
+                <li className="flex gap-3"><Users size={18} className="mt-0.5 shrink-0 text-brand" /><span>{goingCount}{e.capacity ? ` of ${e.capacity}` : ""} going{waitCount > 0 && <span className="text-muted"> &middot; {waitCount} waitlisted</span>}</span></li>
               )}
             </ul>
 
@@ -168,7 +173,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               </div>
             )}
             {formOpen && !formFull && <div className="border-t border-line pt-4"><a href="#register" className="btn btn-primary w-full">Register now</a></div>}
-            {open && !e.registrationUrl && !form && (
+            {open && club && (
               <div className="border-t border-line pt-4">
                 {!user ? (
                   <Link href={`/login?next=${encodeURIComponent(`/events/${e.slug}`)}`} className="btn btn-primary w-full">Log in to register</Link>

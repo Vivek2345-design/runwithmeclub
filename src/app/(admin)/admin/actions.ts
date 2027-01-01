@@ -15,7 +15,7 @@ import { paymentEmail } from "@/lib/receipts";
 import { eventEmail } from "@/lib/notify";
 import { parseIstInput, slugify } from "@/lib/format";
 import { safeHttpUrl } from "@/lib/url";
-import { requireAdmin, requireStaff } from "@/lib/session";
+import { createSession, requireAdmin, requireStaff } from "@/lib/session";
 
 const IST = "+05:30";
 const optText = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -60,11 +60,12 @@ export async function updateMember(id: string, formData: FormData) {
 export type ResetState = { password?: string; error?: string } | null;
 
 export async function resetMemberPassword(id: string, _prev: ResetState): Promise<ResetState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const target = await db.user.findUnique({ where: { id } });
   if (!target) return { error: "Member not found." };
   const password = generateTempPassword();
-  await db.user.update({ where: { id }, data: { passwordHash: hashPassword(password) } });
+  await db.user.update({ where: { id }, data: { passwordHash: hashPassword(password), sessionEpoch: { increment: 1 } } });
+  if (id === admin.id) await createSession(admin.id);
   return { password };
 }
 
@@ -74,6 +75,7 @@ export async function deleteMember(id: string) {
   const target = await db.user.findUnique({ where: { id } });
   if (target?.role === "ADMIN" && (await db.user.count({ where: { role: "ADMIN", status: "ACTIVE" } })) <= 1) redirect(`/admin/members/${id}?error=last_admin`);
   await db.user.delete({ where: { id } });
+  if (target) await db.emailOutbox.deleteMany({ where: { to: target.email } }); // queued mail holds their address
   revalidatePath("/admin", "layout");
   redirect("/admin/members?ok=deleted");
 }
@@ -366,4 +368,18 @@ export async function recheckPayment(orderId: string) {
   }
   revalidatePath("/admin/payments");
   redirect("/admin/payments?ok=payment_checked");
+}
+
+// ---------- Emails that could not be sent ----------
+
+export async function retryEmail(id: string) {
+  await requireStaff();
+  await db.emailOutbox.updateMany({ where: { id, status: "DEAD" }, data: { status: "PENDING", attempts: 0, nextAttemptAt: new Date() } });
+  revalidatePath("/admin/email");
+}
+
+export async function discardEmail(id: string) {
+  await requireStaff();
+  await db.emailOutbox.deleteMany({ where: { id, status: { in: ["DEAD", "PENDING"] } } });
+  revalidatePath("/admin/email");
 }

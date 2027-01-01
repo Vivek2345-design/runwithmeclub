@@ -26,7 +26,7 @@ export default async function AdminAnnouncements({ searchParams }: { searchParam
     <>
       <PageHeader title="Announcements" description="Post news to members, and optionally to the public News page." />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_26rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_26rem]">
         <div className="space-y-3">
           {posts.length === 0 && <EmptyState title="No announcements yet" />}
           {posts.map((n) => (

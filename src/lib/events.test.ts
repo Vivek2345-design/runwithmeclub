@@ -30,6 +30,14 @@ const status = async (i: number) => (await db.registration.findUnique({ where: {
 beforeEach(() => setup(2));
 
 describe("register", () => {
+  it("never overfills, even when everyone registers at the same moment", async () => {
+    for (let round = 0; round < 5; round++) {
+      await setup(2);
+      await Promise.all(users.map((u) => ev.register(eventId, u)));
+      expect(await db.registration.count({ where: { eventId, status: "GOING" } })).toBe(2);
+      expect(await db.registration.count({ where: { eventId, status: "WAITLIST" } })).toBe(2);
+    }
+  });
   it("fills places, then waitlists", async () => {
     expect(await ev.register(eventId, users[0])).toBe("going");
     expect(await ev.register(eventId, users[1])).toBe("going");

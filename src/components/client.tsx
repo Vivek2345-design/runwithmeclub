@@ -6,8 +6,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
+import { useDialogFocus } from "./focus";
 import { useGlide } from "./motion";
 import { Spinner, Tick } from "./ui";
 
@@ -56,13 +57,7 @@ export function AppFrame({ sidebar, topLabel, children }: { sidebar: React.React
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const open = openedAt === path;
   const setOpen = (v: boolean) => setOpenedAt(v ? path : null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  const drawer = useDialogFocus<HTMLDivElement>(open, () => setOpen(false));
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -76,8 +71,8 @@ export function AppFrame({ sidebar, topLabel, children }: { sidebar: React.React
           </button>
         </header>
         {open && (
-          <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-            <button className="backdrop-in absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-label="Close menu" />
+          <div ref={drawer} className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+            <button className="backdrop-in absolute inset-0 bg-black/50" onClick={() => setOpen(false)} aria-label="Close menu" tabIndex={-1} />
             <div className="drawer-in absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-surface shadow-2xl">
               <button className="btn btn-ghost btn-sm absolute right-2 top-2" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
               {sidebar}
@@ -156,13 +151,23 @@ export function SiteMenu({ children }: { children: React.ReactNode }) {
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const open = openedAt === path;
   const setOpen = (v: boolean) => setOpenedAt(v ? path : null);
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <>
-      <button className="btn btn-sm md:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
+    <div
+      className="lg:hidden"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        setOpen(false);
+        button.current?.focus();
+      }}
+      // Tabbing out of the menu closes it, so the focus never goes behind the open panel.
+      onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+    >
+      <button ref={button} className="btn btn-sm" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open} aria-controls="site-menu">
         {open ? <X size={18} /> : <Menu size={18} />}
       </button>
-      {open && <div className="curtain-down absolute inset-x-0 top-full border-b border-line bg-surface p-4 shadow-lg md:hidden">{children}</div>}
-    </>
+      {open && <div id="site-menu" className="curtain-down absolute inset-x-0 top-full border-b border-line bg-surface p-4 shadow-lg">{children}</div>}
+    </div>
   );
 }
 

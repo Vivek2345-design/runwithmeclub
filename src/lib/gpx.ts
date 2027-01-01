@@ -20,18 +20,46 @@ export function haversine(lat1: number, lon1: number, lat2: number, lon2: number
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
+// Uploaded files are untrusted. Everything here scans forward with indexOf: regular expressions spanning tags
+// backtracked for minutes on crafted files and froze the whole server.
+
+/** The first <name> inside the first <trk>, or null. */
+function trackName(xml: string): string | null {
+  const trk = xml.indexOf("<trk>");
+  const open = trk < 0 ? -1 : xml.indexOf("<name>", trk + 5);
+  const close = open < 0 ? -1 : xml.indexOf("</name>", open + 6);
+  return close < 0 ? null : xml.slice(open + 6, close).replace(/<!\[CDATA\[|\]\]>/g, "").trim() || null;
+}
+
+/** Every <trkpt ...>...</trkpt> as [attributes, body], in one pass. */
+function* trackPoints(xml: string): Generator<[string, string]> {
+  let at = 0;
+  for (;;) {
+    const start = xml.indexOf("<trkpt", at);
+    if (start < 0) return;
+    at = start + 6;
+    if (/\w/.test(xml.charAt(at))) continue; // some other tag that merely starts the same way
+    const tagEnd = xml.indexOf(">", at);
+    if (tagEnd < 0) return;
+    const close = xml.indexOf("</trkpt>", tagEnd + 1);
+    if (close < 0) return;
+    yield [xml.slice(at, tagEnd), xml.slice(tagEnd + 1, close)];
+    at = close + 8;
+  }
+}
+
 export function parseGpx(xml: string): GpxSummary {
-  const name = /<trk>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(xml)?.[1]?.replace(/<!\[CDATA\[|\]\]>/g, "").trim() || null;
+  const name = trackName(xml);
   const pts: { lat: number; lon: number; ele: number | null; t: number | null }[] = [];
-  const re = /<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g;
-  for (let m = re.exec(xml); m; m = re.exec(xml)) {
-    const lat = /lat="([-\d.]+)"/.exec(m[1])?.[1];
-    const lon = /lon="([-\d.]+)"/.exec(m[1])?.[1];
-    if (lat === undefined || lon === undefined) continue;
-    const ele = /<ele>([-\d.]+)<\/ele>/.exec(m[2])?.[1];
-    const time = /<time>([^<]+)<\/time>/.exec(m[2])?.[1];
+  for (const [attrs, body] of trackPoints(xml)) {
+    const lat = Number(/lat="([-\d.]+)"/.exec(attrs)?.[1] ?? NaN);
+    const lon = Number(/lon="([-\d.]+)"/.exec(attrs)?.[1] ?? NaN);
+    // Also drops values like "1.2.3", which would otherwise turn the whole distance into "not a number".
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
+    const ele = Number(/<ele>([-\d.]+)<\/ele>/.exec(body)?.[1] ?? NaN);
+    const time = /<time>([^<]+)<\/time>/.exec(body)?.[1];
     const t = time ? Date.parse(time) : NaN;
-    pts.push({ lat: Number(lat), lon: Number(lon), ele: ele !== undefined ? Number(ele) : null, t: Number.isNaN(t) ? null : t });
+    pts.push({ lat, lon, ele: Number.isFinite(ele) ? ele : null, t: Number.isNaN(t) ? null : t });
   }
   if (pts.length < 2) throw new Error("No track points found in this GPX file.");
 

@@ -3,9 +3,10 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { rateLimited } from "@/lib/auth";
+import { clientIpFrom } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { entryEmail, entrySchemaFor, registerEntry } from "@/lib/entries";
+import { entryEmail, entrySchemaFor, registerEntry, rejoinEntry } from "@/lib/entries";
 
 export type RegisterState = { errors: Record<string, string>; values: Record<string, string>; pay?: string } | null;
 
@@ -26,8 +27,7 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
     for (const i of parsed.error.issues) errors[String(i.path[0])] ??= i.message;
     return fail(errors);
   }
-  const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = clientIpFrom(await headers());
   if (rateLimited(`entry:${ip}`, 15, 60 * 60 * 1000)) return fail({ _form: "Too many registrations from this connection. Please try again later." });
 
   const r = await registerEntry(eventId, { ...parsed.data, addon: raw.addon === "yes", waiverAccepted: raw.waiver === "on" });
@@ -44,7 +44,8 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
 
   const e = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { slug: true, addonRequired: true } });
   // With online checkout, nothing is confirmed (or emailed) until the money arrives; the receipt is the confirmation.
-  if (!(e.addonRequired && env.paymentsEnabled)) void entryEmail(r.id);
+  // The form emails whatever address is typed in, so each address gets only a few of these a day.
+  if (!(e.addonRequired && env.paymentsEnabled) && !rateLimited(`mail-to:${parsed.data.email}`, 5, 24 * 60 * 60 * 1000)) void entryEmail(r.id);
   // Paid online: stay on the event page and let the form open the payment window over it.
   if (e.addonRequired && env.paymentsEnabled) return { errors: {}, values: Object.fromEntries(KEEP.map((k) => [k, String(raw[k] ?? "")])), pay: r.token };
   redirect(`/events/${e.slug}/registered/${r.token}?ok=${e.addonRequired ? "pay_to_confirm" : "registered"}`);
@@ -55,4 +56,10 @@ export async function cancelEntry(token: string) {
   if (!x) redirect("/events");
   if (x.event.startsAt > new Date()) await db.eventEntry.update({ where: { id: x.id }, data: { status: "CANCELLED" } });
   redirect(`/events/${x.event.slug}/registered/${token}?ok=entry_cancelled`);
+}
+
+export async function rejoin(token: string) {
+  const r = await rejoinEntry(token);
+  if (!r) redirect("/events");
+  redirect(`/events/${r.slug}/registered/${token}?${r.result === "ok" ? "ok=registered" : `error=${r.result}`}`);
 }

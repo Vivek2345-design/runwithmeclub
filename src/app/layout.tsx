@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
+import { headers } from "next/headers";
 import { InvalidShake } from "@/components/motion";
 import { BRAND, TAGLINE } from "@/lib/brand";
 import { env } from "@/lib/env";
@@ -28,12 +29,15 @@ export const viewport: Viewport = {
 // Runs before paint so the saved theme applies without a flash.
 const themeScript = `try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // The Content Security Policy (src/proxy.ts) lets this inline script run only with this response's nonce.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // data-scroll-behavior lets Next jump to the top on page changes while in-page links still scroll smoothly.
     <html lang="en" data-scroll-behavior="smooth" className={`${geist.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Browsers hide the nonce after reading it, which is not a mismatch. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-brand-ink">

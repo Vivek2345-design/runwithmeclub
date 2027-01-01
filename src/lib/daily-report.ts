@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { mail, sendEmail } from "./email";
+import { mail, sendEmailOnce } from "./email";
 import { env } from "./env";
 import { fmtDateLong, inr } from "./format";
 import { dayKey } from "./metrics";
@@ -53,7 +53,8 @@ export async function sendReport(day: string): Promise<"sent" | "nothing" | "fai
   const report = await buildReport(day);
   if (!report || to.length === 0) return "nothing";
   const cta = { label: "Open the admin", url: `${env.appUrl}/admin/events` };
-  const results = await Promise.all(to.map((t) => sendEmail(mail(t, report.subject, report.body, cta))));
+  // Not queued: a report that fails is retried as a whole by runDailyReport.
+  const results = await Promise.all(to.map((t) => sendEmailOnce(mail(t, report.subject, report.body, cta))));
   return results.every(Boolean) ? "sent" : "failed";
 }
 

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Contact us", description: "Questions
 export default async function ContactPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; subject?: string }> }) {
   const sp = await searchParams;
   return (
-    <div className="container-x grid gap-10 py-14 lg:grid-cols-[1fr_1.2fr]">
+    <div className="container-x grid grid-cols-1 gap-10 py-14 lg:grid-cols-[1fr_1.2fr]">
       <div>
         <SectionHeading eyebrow="Contact" title="Let&rsquo;s talk running" text="Questions about joining, memberships, events or partnerships? Send us a note and a coach or run leader will reply." />
         <ul className="mt-8 space-y-4 text-sm">

@@ -22,7 +22,7 @@ const FEATURES = [
 ];
 
 /** Dark enough for white text in both themes. */
-const PANELS = ["#c2410c, #7c2d12", "#0f766e, #134e4a", "#4338ca, #312e81", "#9d174d, #500724"];
+const PANELS = ["#b23b0b, #7c2d12", "#0f766e, #134e4a", "#4338ca, #312e81", "#9d174d, #500724"];
 
 export default async function HomePage() {
   const [user, stats, events, board, news] = await Promise.all([
@@ -38,7 +38,7 @@ export default async function HomePage() {
       {/* HERO */}
       <section className="hero-bg relative overflow-hidden">
         <div className="dot-grid pointer-events-none absolute inset-0 opacity-40 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-        <div className="container-x relative grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[1.1fr_0.9fr]">
+        <div className="container-x relative grid grid-cols-1 items-center gap-12 py-16 sm:py-24 lg:grid-cols-[1.1fr_0.9fr]">
           <div>
             <p className="fade-up mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold text-muted">
               <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full rounded-full bg-good opacity-75" style={{ animation: "pulse-ring 1.8s infinite" }} /><span className="relative inline-flex h-2 w-2 rounded-full bg-good" /></span>
@@ -146,9 +146,9 @@ export default async function HomePage() {
           {PROGRAMS.slice(0, 4).map((p, i) => (
             <Link key={p.slug} href={`/programs#${p.slug}`} className="stretch-item" style={{ background: `linear-gradient(160deg, ${PANELS[i % PANELS.length]})` }}>
               <Timer size={96} strokeWidth={1.25} className="absolute -right-4 -top-4 text-white/15" aria-hidden="true" />
-              <span className="text-xs font-bold uppercase tracking-wide text-white/80">{p.level}</span>
+              <span className="text-xs font-bold uppercase tracking-wide text-white/90">{p.level}</span>
               <span className="display mt-1 text-xl font-extrabold leading-tight">{p.name}</span>
-              <span className="mt-1.5 text-sm text-white/85">{p.weeks} weeks &middot; {p.sessions} runs a week</span>
+              <span className="mt-1.5 text-sm text-white/90">{p.weeks} weeks &middot; {p.sessions} runs a week</span>
               <span className="stretch-more mt-3 block text-sm leading-6 text-white/95"><span>{p.goal}. <span className="font-bold underline">View the plan</span></span></span>
             </Link>
           ))}
@@ -192,7 +192,7 @@ export default async function HomePage() {
           <p className="relative mx-auto mt-4 max-w-xl opacity-80">Create a free account, join an open run, and see if we&rsquo;re your kind of people. Full membership starts at {inr(PLANS.MEMBER.price)} a month.</p>
           <div className="relative mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/signup" className="btn btn-primary btn-lg">Create free account</Link>
-            <Link href="/join" className="btn btn-lg !border-white/25 !bg-white/10 !text-white hover:!bg-white/20">Compare memberships</Link>
+            <Link href="/join" className="btn btn-lg !border-bg/30 !bg-bg/10 !text-bg hover:!bg-bg/20">Compare memberships</Link>
           </div>
         </div>
       </section>

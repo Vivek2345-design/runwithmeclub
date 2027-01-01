@@ -22,3 +22,19 @@ export async function findValidToken(raw: string) {
   if (!t || t.usedAt || t.expiresAt < new Date() || t.user.status !== "ACTIVE") return null;
   return t;
 }
+
+/**
+ * Sets the new password and uses up the link, in one step. Deleting the token first means that of two requests
+ * arriving together only one can win. Every signed-in session of the account is ended.
+ */
+export async function consumeResetToken(raw: string, passwordHash: string): Promise<boolean> {
+  const t = await findValidToken(raw);
+  if (!t) return false;
+  return db.$transaction(async (tx) => {
+    const used = await tx.passwordResetToken.deleteMany({ where: { id: t.id, usedAt: null } });
+    if (used.count !== 1) return false;
+    await tx.user.update({ where: { id: t.userId }, data: { passwordHash, sessionEpoch: { increment: 1 } } });
+    await tx.passwordResetToken.deleteMany({ where: { userId: t.userId } });
+    return true;
+  });
+}

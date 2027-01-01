@@ -2,7 +2,7 @@
 
 A complete running-club website and management platform: public site, member app and admin area.
 
-**Stack:** Next.js 16 (App Router), TypeScript, Tailwind 4, Prisma 6 (SQLite locally, Postgres in production), zod, lucide icons.
+**Stack:** Next.js 16 (App Router), TypeScript, Tailwind 4, Prisma 6 with PostgreSQL, zod, lucide icons.
 
 ## What's in it
 
@@ -39,11 +39,14 @@ New database migration after editing `prisma/schema.prisma`: `npm run db:migrate
 ## Checks
 
 ```bash
-npm test          # 49 tests: metrics, GPX, auth, CSV, events/waitlist, reset tokens, Strava sync (real Postgres)
+npm test          # unit and integration tests against a real, throwaway Postgres
 npm run typecheck
 npm run lint
 npm run build
+npm run smoke     # drives the built site over HTTP: sign up, create an event, register, log a run
 ```
+
+GitHub runs the same checks on every push (`.github/workflows/ci.yml`). Releasing, rolling back, backups and monitoring are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Make it yours (edit before launch)
 

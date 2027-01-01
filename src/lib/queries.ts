@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { fitnessSeries, formStatus, personalRecords, weeklyVolume } from "./metrics";
+import { remember } from "./remember";
 
 export const RUN_TYPES = ["Run", "TrailRun", "VirtualRun"];
 const IST_MS = 330 * 60 * 1000;
@@ -21,7 +22,10 @@ export function currentMonthRange() {
 
 export type Metric = "DISTANCE" | "ELEVATION" | "ACTIVITIES" | "TIME";
 
-export async function leaderboard(range: { start: Date; end: Date }, metric: Metric = "DISTANCE", limit = 10) {
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/** Every active member with a run in the range, best first. */
+async function standings(range: { start: Date; end: Date }, metric: Metric) {
   const rows = await db.activity.groupBy({
     by: ["userId"],
     where: { startDate: { gte: range.start, lt: range.end }, sportType: { in: RUN_TYPES }, user: { status: "ACTIVE" } },
@@ -33,20 +37,34 @@ export async function leaderboard(range: { start: Date; end: Date }, metric: Met
     : metric === "ELEVATION" ? (r._sum.elevationGain ?? 0)
     : metric === "TIME" ? (r._sum.movingTime ?? 0) / 3600
     : r._count._all;
-  const top = rows.sort((a, b) => score(b) - score(a)).slice(0, limit);
-  const users = await db.user.findMany({ where: { id: { in: top.map((r) => r.userId) } }, select: { id: true, name: true } });
-  const names = new Map(users.map((u) => [u.id, u.name]));
-  return top.map((r, i) => ({
-    rank: i + 1,
-    userId: r.userId,
-    name: names.get(r.userId) ?? "Member",
-    value: Math.round(score(r) * 10) / 10,
-    km: Math.round(((r._sum.distance ?? 0) / 1000) * 10) / 10,
-    runs: r._count._all,
-  }));
+  return rows.map((r) => ({ userId: r.userId, value: score(r), km: (r._sum.distance ?? 0) / 1000, runs: r._count._all })).sort((a, b) => b.value - a.value);
 }
 
-export async function clubStats() {
+/** Adds names and ranks to the rows that will be shown. */
+async function named(rows: Awaited<ReturnType<typeof standings>>) {
+  const users = await db.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, name: true } });
+  const names = new Map(users.map((u) => [u.id, u.name]));
+  return rows.map((r, i) => ({ rank: i + 1, userId: r.userId, name: names.get(r.userId) ?? "Member", value: round(r.value), km: round(r.km), runs: r.runs }));
+}
+
+export async function leaderboard(range: { start: Date; end: Date }, metric: Metric = "DISTANCE", limit = 10) {
+  return named((await standings(range, metric)).slice(0, limit));
+}
+
+/** A challenge's figures count everyone taking part, not only the names on screen. */
+export async function challengeStandings(range: { start: Date; end: Date }, metric: Metric, userId: string, shown = 50) {
+  const all = await standings(range, metric);
+  const at = all.findIndex((r) => r.userId === userId);
+  return {
+    top: await named(all.slice(0, shown)),
+    participants: all.length,
+    total: round(all.reduce((sum, r) => sum + r.value, 0)),
+    mine: at < 0 ? null : { rank: at + 1, value: round(all[at].value) },
+  };
+}
+
+// The public home and about pages show these. They add up every run ever logged, so they are worked out once a minute.
+export const clubStats = remember(60_000, async () => {
   const { start, end } = currentMonthRange();
   const [members, month, allTime, upcoming] = await Promise.all([
     db.user.count({ where: { status: "ACTIVE" } }),
@@ -61,7 +79,7 @@ export async function clubStats() {
     kmAllTime: Math.round((allTime._sum.distance ?? 0) / 1000),
     upcomingEvents: upcoming,
   };
-}
+});
 
 export async function upcomingEvents(limit = 6) {
   const events = await db.event.findMany({
@@ -75,7 +93,12 @@ export async function upcomingEvents(limit = 6) {
 
 /** Everything the athlete dashboard needs. */
 export async function athleteOverview(userId: string) {
-  const activities = await db.activity.findMany({ where: { userId }, orderBy: { startDate: "desc" } });
+  // All of them are needed for fitness and records, so only the columns those use are read.
+  const activities = await db.activity.findMany({
+    where: { userId },
+    orderBy: { startDate: "desc" },
+    select: { id: true, name: true, sportType: true, source: true, startDate: true, distance: true, movingTime: true, elevationGain: true, load: true },
+  });
   const series = fitnessSeries(activities);
   const today = series[series.length - 1];
   const weeks = weeklyVolume(activities, 12);

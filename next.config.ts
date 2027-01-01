@@ -6,8 +6,7 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self \"https://api.razorpay.com\")" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
-  // A full script CSP needs per-request nonces for Next's inline scripts; these directives are the safe subset.
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+  // The Content Security Policy is set per request in src/proxy.ts, because it carries a fresh nonce.
 ];
 
 const nextConfig: NextConfig = {
@@ -16,6 +15,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
   // GPX uploads go through server actions; the default limit is 1 MB but the form allows 5 MB.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Resized banners are kept for a week instead of 4 hours. To replace a banner, give the new file a new name.
+  images: { minimumCacheTTL: 7 * 24 * 60 * 60 },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

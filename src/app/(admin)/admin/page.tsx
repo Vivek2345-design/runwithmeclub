@@ -58,7 +58,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Link href="/admin/messages"><StatCard label="Unread messages" value={unread} icon={<Mail size={17} />} tone={unread ? "brand" : "teal"} /></Link>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
           <section className="card"><h2 className="mb-3 font-bold">Club distance per week <span className="text-sm font-normal text-muted">(km, last 12 weeks)</span></h2><WeeklyBars data={weeks} metric="distanceKm" /></section>
           <section className="card">

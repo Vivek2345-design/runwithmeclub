@@ -144,3 +144,38 @@ describe("unpaid attempts at a paid event", () => {
     expect((await en.registerEntry(eventId, person())).result).toBe("duplicate");
   });
 });
+
+describe("someone else using a registered email address", () => {
+  const stranger = { ...person(), name: "Not Asha", phone: "+919000000001" };
+
+  it("cannot change an unpaid registration or get its private link", async () => {
+    await newEvent({ addonRequired: true, waiver: null });
+    const mine = await en.registerEntry(eventId, person());
+    if (mine.result !== "ok") throw new Error(mine.result);
+    const theirs = await en.registerEntry(eventId, stranger);
+    expect(theirs).toEqual({ result: "duplicate", id: mine.id });
+    expect(await db.eventEntry.findFirstOrThrow()).toMatchObject({ name: "Asha Rao", phone: "+919876543210", token: mine.token });
+  });
+
+  it("cannot take over a cancelled registration that was paid for, even with the right number", async () => {
+    await newEvent({ addonRequired: true, waiver: null });
+    const mine = await en.registerEntry(eventId, person());
+    if (mine.result !== "ok") throw new Error(mine.result);
+    await db.eventEntry.updateMany({ data: { addonPaid: true, status: "CANCELLED" } });
+    for (const attempt of [stranger, person()]) expect((await en.registerEntry(eventId, attempt)).result).toBe("duplicate");
+    expect(await db.eventEntry.findFirstOrThrow()).toMatchObject({ status: "CANCELLED", token: mine.token });
+    // The owner, holding the private link, can put it back.
+    expect(await en.rejoinEntry(mine.token)).toMatchObject({ result: "ok", slug: "trail" });
+    expect(await db.eventEntry.findFirstOrThrow()).toMatchObject({ status: "CONFIRMED", addonPaid: true });
+  });
+
+  it("cannot rejoin once the slots are gone", async () => {
+    await newEvent({ capacity: 1 });
+    const first = await en.registerEntry(eventId, person());
+    if (first.result !== "ok") throw new Error(first.result);
+    await db.eventEntry.updateMany({ data: { status: "CANCELLED" } });
+    expect((await en.registerEntry(eventId, person("b@x.com"))).result).toBe("ok");
+    expect(await en.rejoinEntry(first.token)).toMatchObject({ result: "full" });
+    expect(await en.rejoinEntry("no-such-token")).toBeNull();
+  });
+});

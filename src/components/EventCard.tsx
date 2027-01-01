@@ -30,7 +30,7 @@ export function EventCard({ e }: { e: EventLike }) {
           <div className="text-[10px] font-bold uppercase tracking-wider text-[#5d6877]">{fmtMonth(e.startsAt)}</div>
           <div className="display text-xl font-extrabold leading-none">{fmtDay(e.startsAt)}</div>
         </div>
-        <span className="badge relative !bg-black/35 !text-white backdrop-blur">{t.label}</span>
+        <span className="badge relative !bg-black/55 !text-white backdrop-blur">{t.label}</span>
       </div>
       </ViewTransition>
       <div className="flex flex-1 flex-col p-4">

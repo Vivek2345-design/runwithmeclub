@@ -33,7 +33,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Members" description={`${total} ${total === 1 ? "member" : "members"} match your filters.`} actions={<a href={exportHref} className="btn btn-sm"><Download size={16} /> Export CSV</a>} />
       <Flash ok={sp.ok} error={sp.error} />
-      <form className="card mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]" method="get">
+      <form className="card mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]" method="get">
         <div className="relative"><Search size={16} className="absolute left-3 top-3 text-muted" /><input name="q" defaultValue={q} placeholder="Search name, email or city" className="input !pl-9" aria-label="Search members" /></div>
         <select name="role" defaultValue={sp.role ?? ""} className="input" aria-label="Role"><option value="">Any role</option><option value="MEMBER">Member</option><option value="COACH">Coach</option><option value="ADMIN">Admin</option></select>
         <select name="plan" defaultValue={sp.plan ?? ""} className="input" aria-label="Plan"><option value="">Any plan</option>{(Object.keys(PLANS) as PlanKey[]).map((k) => <option key={k} value={k}>{PLANS[k].name}</option>)}</select>

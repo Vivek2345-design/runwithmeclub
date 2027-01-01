@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { readCapped } from "@/lib/http";
 import { settlePhonepe } from "@/lib/payments";
 import { verifyPhonepeAuth } from "@/lib/phonepe";
 import { paymentEmail } from "@/lib/receipts";
@@ -6,8 +7,10 @@ import { paymentEmail } from "@/lib/receipts";
 // A 500 makes PhonePe retry later, which is safe because delivery happens only once.
 export async function POST(req: Request) {
   let body: { event?: string; payload?: { merchantOrderId?: string; originalMerchantOrderId?: string; amount?: number; state?: string } };
+  const text = await readCapped(req);
+  if (text === null) return new Response("Too large", { status: 413 });
   try {
-    body = await req.json();
+    body = JSON.parse(text);
   } catch {
     return new Response("Bad request", { status: 400 });
   }

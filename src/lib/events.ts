@@ -9,6 +9,7 @@ export async function register(eventId: string, userId: string): Promise<RsvpRes
 
 /** The same rules, inside a caller's transaction (used when a payment and the registration must succeed together). */
 export async function registerWith(tx: Tx, eventId: string, userId: string): Promise<RsvpResult> {
+    await lockEvent(tx, eventId);
     const event = await tx.event.findUnique({ where: { id: eventId } });
     if (!event) return "not_found";
     if (event.status !== "PUBLISHED" || event.startsAt.getTime() < Date.now()) return "closed";
@@ -29,6 +30,7 @@ export async function registerWith(tx: Tx, eventId: string, userId: string): Pro
 /** Cancels a registration and, if that freed a place, promotes the earliest waitlisted member. Returns the promoted user ids. */
 export async function cancelRegistration(eventId: string, userId: string): Promise<string[]> {
   return db.$transaction(async (tx) => {
+    await lockEvent(tx, eventId);
     const reg = await tx.registration.findUnique({ where: { eventId_userId: { eventId, userId } } });
     if (!reg || reg.status === "CANCELLED") return [];
     await tx.registration.update({ where: { id: reg.id }, data: { status: "CANCELLED", checkedInAt: null } });
@@ -36,7 +38,10 @@ export async function cancelRegistration(eventId: string, userId: string): Promi
   });
 }
 
-type Tx = Pick<typeof db, "event" | "registration">;
+type Tx = Pick<typeof db, "event" | "registration" | "$queryRaw">;
+
+/** Holds the event until the transaction ends, so two people cannot both count one free place and take it. */
+const lockEvent = (tx: Tx, eventId: string) => tx.$queryRaw`SELECT 1 FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
 
 export async function promoteWaitlist(eventId: string, tx: Tx = db): Promise<number> {
   return (await promoteWaitlistIds(eventId, tx)).length;
@@ -44,6 +49,8 @@ export async function promoteWaitlist(eventId: string, tx: Tx = db): Promise<num
 
 /** Moves waitlisted members into any free places, oldest first. Returns who was promoted. */
 export async function promoteWaitlistIds(eventId: string, tx: Tx = db): Promise<string[]> {
+  if (tx === db) return db.$transaction((own) => promoteWaitlistIds(eventId, own));
+  await lockEvent(tx, eventId);
   const event = await tx.event.findUnique({ where: { id: eventId } });
   if (!event) return [];
   const promoted: string[] = [];

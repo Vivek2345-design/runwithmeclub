@@ -1,20 +1,21 @@
 // Minimal Razorpay REST client (no SDK). Amounts are always in paise (₹1 = 100).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
+import { request } from "./http";
 
 const API = "https://api.razorpay.com/v1";
 
 export type RazorpayPayment = { id: string; order_id: string; amount: number; currency: string; status: string };
 
 async function call<T>(path: string, init?: { method: "POST"; body: unknown }): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await request(`${API}${path}`, {
     method: init?.method ?? "GET",
     headers: {
       Authorization: `Basic ${Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString("base64")}`,
       "Content-Type": "application/json",
     },
     body: init ? JSON.stringify(init.body) : undefined,
-  });
+  }, init ? 0 : 2); // reading is safe to repeat; creating or capturing is not
   if (!res.ok) throw new Error(`Razorpay ${path} failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }

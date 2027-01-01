@@ -40,7 +40,7 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
     <span
       aria-hidden="true"
       className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(135deg, hsl(${h} 70% 52%), hsl(${(h + 40) % 360} 70% 42%))` }}
+      style={{ width: size, height: size, fontSize: size * 0.38, background: `linear-gradient(135deg, hsl(${h} 60% 29%), hsl(${(h + 40) % 360} 60% 23%))` }}
     >
       {initials(name)}
     </span>
@@ -127,7 +127,7 @@ const MESSAGES: Record<string, string> = {
   email_limit: "You've sent a lot of emails in the last hour. Please wait a bit before sending more.",
   unsubscribed: "Done. You won't get event emails any more. You can switch them back on in Profile.",
   sent: "Message sent. We'll get back to you soon.",
-  password_changed: "Password changed.",
+  password_changed: "Password changed. Any other devices have been signed out.",
   going: "You're in! See you there.",
   waitlist: "The event is full, so you're on the waitlist. We'll let you know if a spot opens.",
   cancelled: "Registration cancelled.",

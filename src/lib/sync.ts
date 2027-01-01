@@ -1,7 +1,7 @@
 import type { User } from "@prisma/client";
 import { db } from "./db";
 import { activityLoad } from "./metrics";
-import { StravaRateLimitError, accessTokenFor, getActivity, listActivities, type StravaActivity } from "./strava";
+import { StravaError, StravaRateLimitError, accessTokenFor, getActivity, getAthlete, listActivities, type StravaActivity } from "./strava";
 
 const MAX_PAGES = 25; // 25 x 200 = 5,000 activities per run; the next run continues from there
 const running = new Set<string>();
@@ -82,4 +82,33 @@ export async function recomputeLoads(userId: string) {
 export async function syncSingleActivity(user: User, stravaActivityId: number) {
   const token = await accessTokenFor(user);
   await upsertActivity(user, await getActivity(token, stravaActivityId));
+}
+
+// Strava does not sign its webhook messages, so nothing is deleted on their say-so: Strava itself is asked first.
+// Anything unclear (Strava down, rate limit) keeps the data.
+
+export async function removeIfDeletedOnStrava(user: User, stravaActivityId: number): Promise<boolean> {
+  try {
+    await getActivity(await accessTokenFor(user), stravaActivityId);
+    return false; // still there
+  } catch (e) {
+    if (!(e instanceof StravaError && e.status === 404)) return false;
+  }
+  await db.activity.deleteMany({ where: { stravaId: stravaActivityId, userId: user.id } });
+  return true;
+}
+
+/** When the athlete has really withdrawn access: drops the link and the imported activities, keeps the account. */
+export async function removeIfRevoked(user: User): Promise<boolean> {
+  try {
+    await getAthlete(await accessTokenFor(user));
+    return false;
+  } catch (e) {
+    if (!(e instanceof StravaError && e.revoked)) return false;
+  }
+  await db.$transaction([
+    db.activity.deleteMany({ where: { userId: user.id, source: "STRAVA" } }),
+    db.user.update({ where: { id: user.id }, data: { stravaId: null, stravaAccessToken: null, stravaRefreshToken: null, stravaTokenExpiresAt: null, syncStatus: "IDLE" } }),
+  ]);
+  return true;
 }
