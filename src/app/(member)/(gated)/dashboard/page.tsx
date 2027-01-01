@@ -26,7 +26,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     db.goal.findUnique({ where: { userId_year_month: { userId: user.id, year: range.year, month: range.month + 1 } } }),
     db.workout.findMany({ where: { userId: user.id, status: "PLANNED", date: { gte: new Date(Date.now() - 86400000) } }, orderBy: { date: "asc" }, take: 3 }),
     db.registration.findMany({ where: { userId: user.id, status: { in: ["GOING", "WAITLIST"] }, event: { startsAt: { gte: new Date() }, status: { in: RUNNING_STATUSES } } }, include: { event: true }, orderBy: { event: { startsAt: "asc" } }, take: 3 }),
-    leaderboard(range, "DISTANCE", 50),
+    leaderboard(range, "DISTANCE", 50, { viewerId: user.id }),
     db.announcement.findFirst({ orderBy: [{ pinned: "desc" }, { createdAt: "desc" }] }),
   ]);
 
@@ -55,7 +55,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="This week" value={`${o.thisWeek?.distanceKm ?? 0} km`} hint={`${o.thisWeek?.count ?? 0} sessions · ${o.thisWeek?.hours ?? 0} h`} icon={<Gauge size={17} />} />
-        <StatCard label="This month" value={`${Math.round(monthKm * 10) / 10} km`} icon={<Target size={17} />} tone="teal" hint={goal ? `${Math.round((monthKm / goal.targetKm) * 100)}% of ${goal.targetKm} km goal` : <Link href="/goals" className="underline">Set a monthly goal</Link>} />
+        <StatCard label="This month" value={`${Math.round(monthKm * 10) / 10} km`} icon={<Target size={17} />} tone="teal" hint={goal ? `${Math.round((monthKm / goal.targetKm) * 100)}% of ${goal.targetKm} km goal` : <Link href="/goals" className="inline-flex min-h-6 items-center underline">Set a monthly goal</Link>} />
         <StatCard label="Fitness (CTL)" value={o.today ? Math.round(o.today.ctl) : "–"} icon={<TrendingUp size={17} />} tone="good" hint="42-day training load" />
         <div className="card">
           <div className="flex items-start justify-between"><div className="text-xs font-semibold uppercase tracking-wide text-muted">Form</div><span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-warn/15 text-warn"><Flame size={17} /></span></div>
@@ -75,14 +75,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <WeeklyBars data={o.weeks} metric="hours" />
           </section>
           <section className="card !p-2 sm:!p-4">
-            <div className="flex items-center justify-between px-2 pb-2 pt-1 sm:px-0"><h2 className="font-bold">Recent activities</h2><Link href="/activities" className="text-sm font-semibold text-brand">View all</Link></div>
+            <div className="flex items-center justify-between px-2 pb-2 pt-1 sm:px-0"><h2 className="font-bold">Recent activities</h2><Link href="/activities" className="text-sm font-semibold text-brand inline-flex min-h-6 items-center">View all</Link></div>
             {o.recent.length ? <ActivityTable rows={o.recent} /> : <EmptyState title="Nothing logged yet" action={<Link href="/activities/new" className="btn btn-primary btn-sm">Log a run</Link>} />}
           </section>
         </div>
 
         <div className="min-w-0 space-y-6">
           <section className="card">
-            <div className="flex items-center justify-between"><h2 className="font-bold">Upcoming workouts</h2><Link href="/plan" className="text-sm font-semibold text-brand">Plan</Link></div>
+            <div className="flex items-center justify-between"><h2 className="font-bold">Upcoming workouts</h2><Link href="/plan" className="text-sm font-semibold text-brand inline-flex min-h-6 items-center">Plan</Link></div>
             {workouts.length === 0 ? <p className="mt-3 text-sm text-muted">Nothing scheduled. Your coach can add workouts to your plan.</p> : (
               <ul className="mt-3 space-y-3">{workouts.map((w) => (
                 <li key={w.id} className="flex gap-3"><span className="rounded-lg bg-teal-soft px-2.5 py-1 text-center text-xs font-bold text-teal">{fmtMonth(w.date)}<br /><span className="text-base">{fmtDay(w.date)}</span></span><div className="min-w-0"><div className="truncate text-sm font-semibold">{w.title}</div><div className="text-xs text-muted">{w.sportType}{w.plannedDistance ? ` · ${w.plannedDistance / 1000} km` : ""}{w.plannedMinutes ? ` · ${w.plannedMinutes} min` : ""}</div></div></li>
@@ -90,7 +90,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             )}
           </section>
           <section className="card">
-            <div className="flex items-center justify-between"><h2 className="font-bold">Your next events</h2><Link href="/my-events" className="text-sm font-semibold text-brand">All</Link></div>
+            <div className="flex items-center justify-between"><h2 className="font-bold">Your next events</h2><Link href="/my-events" className="inline-flex min-h-6 min-w-6 items-center justify-end text-sm font-semibold text-brand">All</Link></div>
             {regs.length === 0 ? <p className="mt-3 text-sm text-muted">You haven&rsquo;t registered for anything yet. <Link href="/events" className="font-semibold text-brand">Browse events</Link></p> : (
               <ul className="mt-3 space-y-3">{regs.map((r) => (
                 <li key={r.id}><Link href={`/events/${r.event.slug}`} className="flex gap-3 hover:opacity-80"><CalendarClock size={18} className="mt-0.5 shrink-0 text-brand" /><div className="min-w-0"><div className="truncate text-sm font-semibold">{r.event.title}</div><div className="text-xs text-muted">{fmtWeekday(r.event.startsAt)}, {fmtDateShort(r.event.startsAt)} &middot; {fmtTime(r.event.startsAt)}{r.status === "WAITLIST" ? " · waitlist" : ""}</div></div></Link></li>
@@ -108,7 +108,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <div className="flex items-center gap-2"><h2 className="font-bold">Latest announcement</h2>{latest.pinned && <span className="badge badge-brand">Pinned</span>}</div>
               <h3 className="mt-2 text-sm font-semibold">{latest.title}</h3>
               <p className="mt-1 line-clamp-4 text-sm text-muted">{latest.body}</p>
-              <Link href="/community" className="mt-2 inline-block text-sm font-semibold text-brand">Read more</Link>
+              <Link href="/community" className="mt-2 text-sm font-semibold text-brand inline-flex min-h-6 items-center">Read more</Link>
             </section>
           )}
         </div>

@@ -6,7 +6,7 @@ import { EmptyState, Field, Flash, PageHeader } from "@/components/ui";
 import { audienceOptions } from "@/lib/campaign";
 import { db } from "@/lib/db";
 import { fmtDateShort } from "@/lib/format";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { createGroup, deleteGroup } from "../actions";
 import { sendEmailAction } from "../email-actions";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Pace groups" };
 export const dynamic = "force-dynamic";
 
 export default async function GroupsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireStaff();
+  await requirePermission("training");
   const sp = await searchParams;
   const [groups, options, emailed] = await Promise.all([
     db.group.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { members: true } } } }),

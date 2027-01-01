@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
 import { env } from "@/lib/env";
+import { awaitingGuardian } from "@/lib/member-guard";
 import { getUser } from "@/lib/session";
 import { exchangeCode } from "@/lib/strava";
 import { syncUser } from "@/lib/sync";
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest) {
 
   const user = await getUser();
   if (!user) return NextResponse.redirect(`${env.appUrl}/login?next=/profile`);
+  if (await awaitingGuardian(user)) return NextResponse.redirect(`${env.appUrl}/guardian-pending`);
 
   if (p.get("error")) return back("denied");
   const code = p.get("code");

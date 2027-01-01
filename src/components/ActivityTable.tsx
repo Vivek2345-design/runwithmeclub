@@ -14,7 +14,7 @@ export function ActivityTable({ rows }: { rows: Row[] }) {
           {rows.map((a) => (
             <tr key={a.id}>
               <td className="whitespace-nowrap text-muted">{fmtDateShort(a.startDate)}</td>
-              <td><Link className="font-medium hover:text-brand" href={`/activities/${a.id}`}>{a.name}</Link><div className="text-xs text-muted">{a.sportType}{a.source !== "MANUAL" && <span className="ml-1.5 badge">{a.source}</span>}</div></td>
+              <td><Link className="inline-flex min-h-6 items-center font-medium hover:text-brand" href={`/activities/${a.id}`}>{a.name}</Link><div className="text-xs text-muted">{a.sportType}{a.source !== "MANUAL" && <span className="ml-1.5 badge">{a.source}</span>}</div></td>
               <td className="text-right tabular-nums">{km(a.distance)}</td>
               <td className="text-right tabular-nums">{formatDuration(a.movingTime)}</td>
               <td className="whitespace-nowrap text-right tabular-nums">{paceOrSpeed(a.sportType, a.distance, a.movingTime)}</td>

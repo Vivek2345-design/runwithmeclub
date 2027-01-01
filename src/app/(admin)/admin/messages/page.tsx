@@ -6,14 +6,14 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmtDateTime } from "@/lib/format";
 import { paging } from "@/lib/paging";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { blockMessageSender, deleteAllMessages, deleteMessage, setMessageStatus, unblockSender } from "../actions";
 
 export const metadata: Metadata = { title: "Messages" };
 export const dynamic = "force-dynamic";
 
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ view?: string; page?: string }> }) {
-  await requireStaff();
+  await requirePermission("inbox");
   const sp = await searchParams;
   const archived = sp.view === "archived";
   const where = { status: archived ? "ARCHIVED" : { not: "ARCHIVED" } };

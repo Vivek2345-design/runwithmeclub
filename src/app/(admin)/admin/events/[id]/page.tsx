@@ -13,7 +13,7 @@ import { RUNNING_STATUSES, statusBadge } from "@/lib/event-status";
 import { audienceOptions } from "@/lib/campaign";
 import { fmtDateLong, fmtDateTime, fmtDateShort, fmtTime } from "@/lib/format";
 import { paging } from "@/lib/paging";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { deleteEvent, removeRegistration, setRegistration, toggleCheckIn, updateEvent } from "../../actions";
 import { sendEmailAction } from "../../email-actions";
 
@@ -24,7 +24,7 @@ const PAGE = 50;
 const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 
 export default async function AdminEvent({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; q?: string; page?: string }> }) {
-  await requireStaff();
+  await requirePermission("events");
   const { id } = await params;
   const sp = await searchParams;
   const q = sp.q?.trim().slice(0, 100) || undefined;

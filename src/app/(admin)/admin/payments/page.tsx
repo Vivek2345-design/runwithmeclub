@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { fmtDateTime, inr } from "@/lib/format";
 import { currentMonthRange } from "@/lib/queries";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Payments" };
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ const TONE: Record<string, string> = { PAID: "badge-good", CREATED: "", FAILED: 
 const LABEL: Record<string, string> = { PAID: "Paid", CREATED: "Not completed", FAILED: "Failed", REFUNDED: "Refunded" };
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireStaff();
+  await requirePermission("payments.view");
   const sp = await searchParams;
   const { start, end } = currentMonthRange();
   const [rows, month, all, attention] = await Promise.all([

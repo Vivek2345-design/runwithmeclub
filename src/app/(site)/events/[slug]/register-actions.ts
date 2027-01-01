@@ -6,11 +6,13 @@ import { rateLimited } from "@/lib/auth";
 import { clientIpFrom } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { entryEmail, entrySchemaFor, registerEntry, rejoinEntry } from "@/lib/entries";
+import { entryEmail, entrySchemaFor, parseEventDob, registerEntry, rejoinEntry } from "@/lib/entries";
+import { isEnabled } from "@/lib/flags";
+import { isMinor } from "@/lib/guardian";
 
 export type RegisterState = { errors: Record<string, string>; values: Record<string, string>; pay?: string } | null;
 
-const KEEP = ["name", "email", "phone", "gender", "dateOfBirth", "emergencyName", "emergencyPhone", "addon", "waiver"];
+const KEEP = ["name", "email", "phone", "gender", "dateOfBirth", "emergencyName", "emergencyPhone", "addon", "waiver", "guardian"];
 
 export async function registerForEvent(eventId: string, _prev: RegisterState, formData: FormData): Promise<RegisterState> {
   const raw = Object.fromEntries(formData) as Record<string, string>;
@@ -27,10 +29,12 @@ export async function registerForEvent(eventId: string, _prev: RegisterState, fo
     for (const i of parsed.error.issues) errors[String(i.path[0])] ??= i.message;
     return fail(errors);
   }
+  const minor = Boolean(parsed.data.dateOfBirth) && isMinor(parseEventDob(parsed.data.dateOfBirth!)) && (await isEnabled("guardian_consent"));
+  if (minor && raw.guardian !== "on") return fail({ guardian: "For anyone under 18, a parent or guardian must agree." });
   const ip = clientIpFrom(await headers());
   if (rateLimited(`entry:${ip}`, 15, 60 * 60 * 1000)) return fail({ _form: "Too many registrations from this connection. Please try again later." });
 
-  const r = await registerEntry(eventId, { ...parsed.data, addon: raw.addon === "yes", waiverAccepted: raw.waiver === "on" });
+  const r = await registerEntry(eventId, { ...parsed.data, addon: raw.addon === "yes", waiverAccepted: raw.waiver === "on", guardianAgreed: minor });
   if (r.result === "waiver") return fail({ waiver: "Please accept the waiver to register." });
   if (r.result === "underage") return fail({ dateOfBirth: `You must be at least ${options.minAge} years old on the day of the event.` });
   if (r.result === "full") return fail({ _form: "Sorry, all slots are filled." });

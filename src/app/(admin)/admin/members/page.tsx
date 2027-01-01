@@ -5,14 +5,15 @@ import { Avatar, Badge, EmptyState, Flash, PageHeader } from "@/components/ui";
 import { PLANS, type PlanKey } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { fmtDateShort, timeAgo } from "@/lib/format";
-import { requireStaff } from "@/lib/session";
+import { ROLES, ROLE_LABELS, can, roleLabel } from "@/lib/permissions";
+import { requirePermission } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Members" };
 export const dynamic = "force-dynamic";
 const PAGE = 25;
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; role?: string; plan?: string; status?: string; group?: string; page?: string; ok?: string; error?: string }> }) {
-  await requireStaff();
+  const staff = await requirePermission("members.view");
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
   const q = sp.q?.trim();
@@ -31,11 +32,11 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Members" description={`${total} ${total === 1 ? "member" : "members"} match your filters.`} actions={<a href={exportHref} className="btn btn-sm"><Download size={16} /> Export CSV</a>} />
+      <PageHeader title="Members" description={`${total} ${total === 1 ? "member" : "members"} match your filters.`} actions={can(staff, "members.export") && <a href={exportHref} className="btn btn-sm"><Download size={16} /> Export CSV</a>} />
       <Flash ok={sp.ok} error={sp.error} />
       <form className="card mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]" method="get">
         <div className="relative"><Search size={16} className="absolute left-3 top-3 text-muted" /><input name="q" defaultValue={q} placeholder="Search name, email or city" className="input !pl-9" aria-label="Search members" /></div>
-        <select name="role" defaultValue={sp.role ?? ""} className="input" aria-label="Role"><option value="">Any role</option><option value="MEMBER">Member</option><option value="COACH">Coach</option><option value="ADMIN">Admin</option></select>
+        <select name="role" defaultValue={sp.role ?? ""} className="input" aria-label="Role"><option value="">Any role</option>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</select>
         <select name="plan" defaultValue={sp.plan ?? ""} className="input" aria-label="Plan"><option value="">Any plan</option>{(Object.keys(PLANS) as PlanKey[]).map((k) => <option key={k} value={k}>{PLANS[k].name}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input" aria-label="Status"><option value="">Any status</option><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option></select>
         <select name="group" defaultValue={sp.group ?? ""} className="input" aria-label="Group"><option value="">Any group</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
@@ -48,7 +49,7 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
             <tbody>{rows.map((u) => (
               <tr key={u.id}>
                 <td><Link href={`/admin/members/${u.id}`} className="flex items-center gap-3 hover:opacity-80"><Avatar name={u.name} size={34} /><div className="min-w-0"><div className="truncate font-semibold">{u.name}</div><div className="truncate text-xs text-muted">{u.email}</div></div></Link></td>
-                <td><div className="flex flex-wrap gap-1"><Badge tone={u.plan === "FREE" ? "" : "badge-brand"}>{PLANS[u.plan as PlanKey]?.name ?? u.plan}</Badge>{u.role !== "MEMBER" && <Badge tone="badge-teal">{u.role === "ADMIN" ? "Admin" : "Coach"}</Badge>}{u.status === "SUSPENDED" && <Badge tone="badge-bad">Suspended</Badge>}</div></td>
+                <td><div className="flex flex-wrap gap-1"><Badge tone={u.plan === "FREE" ? "" : "badge-brand"}>{PLANS[u.plan as PlanKey]?.name ?? u.plan}</Badge>{u.role !== "MEMBER" && <Badge tone="badge-teal">{roleLabel(u.role)}</Badge>}{u.guardianStatus === "PENDING" && <Badge tone="badge-warn">Awaiting guardian</Badge>}{u.status === "SUSPENDED" && <Badge tone="badge-bad">Suspended</Badge>}</div></td>
                 <td className="text-muted">{u.group?.name ?? "–"}</td>
                 <td className="text-right tabular-nums">{u._count.activities}</td>
                 <td className="whitespace-nowrap text-muted">{fmtDateShort(u.createdAt)}</td>

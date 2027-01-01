@@ -1,23 +1,8 @@
 import { z } from "zod";
 
-export const TSHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"] as const;
+import { MIN_AGE, STATES, TSHIRT_SIZES, ageOn } from "./member-options";
 
-export const STATES = [
-  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh",
-  "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha",
-  "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
-  "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir",
-  "Ladakh", "Lakshadweep", "Puducherry",
-] as const;
-
-export const MIN_AGE = 16;
-
-export function ageOn(dob: Date, now: Date = new Date()): number {
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const beforeBirthday = now.getUTCMonth() < dob.getUTCMonth() || (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() < dob.getUTCDate());
-  if (beforeBirthday) age--;
-  return age;
-}
+export * from "./member-options";
 
 /** Parses "YYYY-MM-DD". Returns null unless it is a real date, not in the future, and the person is 16 to 100. */
 export function parseDob(s: string, now: Date = new Date()): Date | null {

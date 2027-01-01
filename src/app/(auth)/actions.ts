@@ -5,14 +5,18 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { hashPassword, rateLimited, safeNext, verifyPassword } from "@/lib/auth";
 import { clientIpFrom } from "@/lib/client-ip";
+import { recordConsent } from "@/lib/consent";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { mail, sendSecretEmail } from "@/lib/email";
+import { isEnabled } from "@/lib/flags";
+import { askGuardian, isMinor } from "@/lib/guardian";
+import { checkSecondStep } from "@/lib/mfa";
 import { welcomeEmail } from "@/lib/notify";
 import { MIN_AGE, fields, parseDob } from "@/lib/member-fields";
 import { consumeResetToken, createResetToken, findValidToken } from "@/lib/reset";
 import { needsStravaConnection } from "@/lib/strava-gate";
-import { createSession, destroySession } from "@/lib/session";
+import { createSession, destroySession, endSecondStep, pendingSecondStep, startSecondStep } from "@/lib/session";
 
 const clientIp = async () => clientIpFrom(await headers());
 
@@ -36,9 +40,32 @@ export async function login(formData: FormData) {
   if (!user || !ok) redirect(q("invalid_credentials"));
   if (user.status !== "ACTIVE") redirect(q("suspended"));
 
-  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-  await createSession(user.id);
+  if (user.totpEnabledAt) {
+    await startSecondStep(user.id, next);
+    redirect("/login/verify");
+  }
+  await signIn(user.id);
   redirect(next);
+}
+
+async function signIn(userId: string) {
+  await db.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+  await createSession(userId);
+}
+
+/** The second step of signing in: a code from the authenticator app, or a recovery code. */
+export async function verifyTwoStep(formData: FormData) {
+  const pending = await pendingSecondStep();
+  if (!pending) redirect("/login?error=two_step_expired");
+  const window = 15 * 60 * 1000;
+  if (rateLimited(`2fa:${pending.userId}`, 8, window) || rateLimited(`2fa-ip:${await clientIp()}`, 30, window)) redirect("/login/verify?error=too_many");
+  const how = await checkSecondStep(pending.userId, String(formData.get("code") ?? "").slice(0, 20));
+  if (!how) redirect("/login/verify?error=bad_code");
+  const user = await db.user.findUnique({ where: { id: pending.userId }, select: { status: true } });
+  if (user?.status !== "ACTIVE") redirect("/login?error=suspended");
+  await endSecondStep();
+  await signIn(pending.userId);
+  redirect(how === "recovery" ? "/profile/two-step?ok=recovery_used" : safeNext(pending.next));
 }
 
 export type SignupState = { errors: Record<string, string>; values: Record<string, string> } | null;
@@ -56,11 +83,22 @@ const signupSchema = z
     state: fields.state,
     pincode: fields.pincode,
     tshirtSize: fields.tshirtSize,
+    guardianName: z.string().trim().max(80).optional(),
+    guardianEmail: z.string().trim().toLowerCase().max(254).optional(),
     consent: z.literal("on", { message: "Please accept the Terms, Privacy Policy and Code of Conduct." }),
   })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The two passwords don't match." });
 
-const KEEP = ["name", "email", "dateOfBirth", "phone", "address", "city", "state", "pincode", "tshirtSize"];
+const KEEP = ["name", "email", "dateOfBirth", "phone", "address", "city", "state", "pincode", "tshirtSize", "guardianName", "guardianEmail"];
+
+/** What is still missing about the parent or guardian of an applicant under 18. */
+function guardianErrors(d: { email: string; guardianName?: string; guardianEmail?: string }) {
+  const errors: Record<string, string> = {};
+  if ((d.guardianName ?? "").length < 2) errors.guardianName = "Enter your parent or guardian's name.";
+  if (!z.email().safeParse(d.guardianEmail).success) errors.guardianEmail = "Enter their email address.";
+  else if (d.guardianEmail === d.email) errors.guardianEmail = "Use their own email address, not yours.";
+  return errors;
+}
 
 /** Returns field errors (and the typed values, minus passwords) so the form can be corrected without retyping. */
 export async function signup(_prev: SignupState, formData: FormData): Promise<SignupState> {
@@ -73,20 +111,38 @@ export async function signup(_prev: SignupState, formData: FormData): Promise<Si
     return { errors, values };
   }
   const d = parsed.data;
+  const dateOfBirth = parseDob(d.dateOfBirth)!;
+  // Under 18s join only once a parent or guardian agrees.
+  const needsGuardian = isMinor(dateOfBirth) && (await isEnabled("guardian_consent"));
+  if (needsGuardian) {
+    const errors = guardianErrors(d);
+    if (Object.keys(errors).length) return { errors, values };
+  }
   if (rateLimited(`signup:${await clientIp()}`, 6, 60 * 60 * 1000)) return { errors: { _form: "Too many attempts. Please wait a few minutes." }, values };
   if (await db.user.findUnique({ where: { email: d.email } })) return { errors: { email: "An account with this email already exists. Try logging in instead." }, values };
 
   // The first account on an empty database, and any email in ADMIN_EMAILS, becomes an admin.
   const isFirst = (await db.user.count()) === 0;
   const role = isFirst || env.adminEmails.includes(d.email) ? "ADMIN" : "MEMBER";
-  const user = await db.user.create({
-    data: {
-      name: d.name, email: d.email, passwordHash: hashPassword(d.password), role, eventsSeenAt: new Date(),
-      dateOfBirth: parseDob(d.dateOfBirth), phone: d.phone, address: d.address, city: d.city, state: d.state, pincode: d.pincode, tshirtSize: d.tshirtSize,
-    },
+  const user = await db.$transaction(async (tx) => {
+    const created = await tx.user.create({
+      data: {
+        name: d.name, email: d.email, passwordHash: hashPassword(d.password), role, eventsSeenAt: new Date(),
+        dateOfBirth, phone: d.phone, address: d.address, city: d.city, state: d.state, pincode: d.pincode, tshirtSize: d.tshirtSize,
+        // A child's name is not put on public lists unless they choose it.
+        showOnBoards: !isMinor(dateOfBirth),
+        guardianStatus: needsGuardian ? "PENDING" : null,
+      },
+    });
+    await recordConsent(created.id, "TERMS", true, "signup", undefined, tx);
+    return created;
   });
   void welcomeEmail(d.name, d.email);
   await createSession(user.id);
+  if (needsGuardian) {
+    const asked = await askGuardian(user.id, { name: d.guardianName!, email: d.guardianEmail! });
+    redirect(asked ? "/guardian-pending?ok=guardian_asked" : "/guardian-pending?error=guardian_not_sent");
+  }
   // Strava is mandatory for members: go straight to Strava to connect, then land on the dashboard.
   redirect(needsStravaConnection({ role: user.role, stravaId: null }, env.requireStrava) ? "/api/strava/connect" : "/dashboard?ok=welcome");
 }

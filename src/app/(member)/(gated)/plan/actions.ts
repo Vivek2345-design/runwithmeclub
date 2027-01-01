@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/member-guard";
 
 export async function setWorkoutStatus(id: string, status: string) {
-  const user = await requireUser("/plan");
+  const user = await requireMember("/plan");
   const s = z.enum(["PLANNED", "DONE", "SKIPPED"]).parse(status);
   await db.workout.updateMany({ where: { id, userId: user.id }, data: { status: s } });
   revalidatePath("/plan");

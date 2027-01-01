@@ -68,6 +68,10 @@ export const env = {
   get paymentsEnabled() {
     return this.paymentGateway !== null;
   },
+  /** Staff must switch on two-step sign-in before the admin area opens. Off unless REQUIRE_ADMIN_2FA=true. */
+  get requireStaffTwoStep() {
+    return process.env.REQUIRE_ADMIN_2FA === "true";
+  },
   get stravaConfigured() {
     return Boolean(process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET);
   },

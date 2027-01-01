@@ -34,6 +34,7 @@ export async function consumeResetToken(raw: string, passwordHash: string): Prom
     const used = await tx.passwordResetToken.deleteMany({ where: { id: t.id, usedAt: null } });
     if (used.count !== 1) return false;
     await tx.user.update({ where: { id: t.userId }, data: { passwordHash, sessionEpoch: { increment: 1 } } });
+    await tx.session.deleteMany({ where: { userId: t.userId } });
     await tx.passwordResetToken.deleteMany({ where: { userId: t.userId } });
     return true;
   });

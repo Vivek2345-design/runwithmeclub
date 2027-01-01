@@ -45,7 +45,7 @@ export default async function RegisteredPage({ params, searchParams }: { params:
         <p className="eyebrow">{cancelled ? "Cancelled" : shut ? "Registration closed" : awaiting ? "Last step: payment" : "You're registered"}</p>
         <h1 className="mt-1 text-2xl font-extrabold">{e.title}</h1>
         <p className="mt-2 text-sm text-muted">{fmtDateLong(e.startsAt)}, {fmtTime(e.startsAt)} IST<br />{e.location}</p>
-        {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand">Open in Google Maps</a>}
+        {e.mapUrl && <a href={e.mapUrl} target="_blank" rel="noopener noreferrer" className="mt-1 text-sm font-semibold text-brand inline-flex min-h-6 items-center">Open in Google Maps</a>}
         <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-sm">
           {([["Name", x.name], ["Email", x.email], ["Mobile", x.phone], ...(x.dateOfBirth ? [["Date of birth", fmtDate(x.dateOfBirth)]] : []), ["Gender", x.gender], ...(e.categoryLabel ? [["Distance", e.categoryLabel]] : []), ...(x.emergencyName ? [["Emergency contact", `${x.emergencyName}, ${x.emergencyPhone}`]] : [])]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}
         </dl>

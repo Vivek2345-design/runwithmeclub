@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Flash, Steps } from "@/components/ui";
 import { env } from "@/lib/env";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/member-guard";
 import { needsStravaConnection } from "@/lib/strava-gate";
 
 export const metadata: Metadata = { title: "Connect Strava", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 export default async function ConnectStravaPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const user = await requireUser("/connect-strava");
+  const user = await requireMember("/connect-strava");
   const sp = await searchParams;
   // Nothing to do if Strava is already connected or isn't required for this account.
   if (!needsStravaConnection(user, env.requireStrava)) redirect("/dashboard");

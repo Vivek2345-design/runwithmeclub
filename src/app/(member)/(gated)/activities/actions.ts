@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { parseIstInput } from "@/lib/format";
 import { parseGpx } from "@/lib/gpx";
 import { activityLoad } from "@/lib/metrics";
-import { requireUser } from "@/lib/session";
+import { requireMember } from "@/lib/member-guard";
 
 const num = (min: number, max: number) => z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().min(min).max(max).optional());
 
@@ -34,7 +34,7 @@ function parse(formData: FormData) {
 }
 
 export async function createActivity(formData: FormData) {
-  const user = await requireUser("/activities/new");
+  const user = await requireMember("/activities/new");
   const d = parse(formData);
   if (!d) redirect("/activities/new?error=invalid");
   const base = { sportType: d.sportType, movingTime: d.movingTime, avgHr: d.avgHr ?? null };
@@ -50,7 +50,7 @@ export async function createActivity(formData: FormData) {
 }
 
 export async function uploadGpx(formData: FormData) {
-  const user = await requireUser("/activities/new");
+  const user = await requireMember("/activities/new");
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024 || !/\.gpx$/i.test(file.name)) redirect("/activities/new?tab=gpx&error=bad_file");
   let g;
@@ -77,7 +77,7 @@ export async function uploadGpx(formData: FormData) {
 }
 
 export async function updateActivity(id: string, formData: FormData) {
-  const user = await requireUser();
+  const user = await requireMember();
   const existing = await db.activity.findFirst({ where: { id, userId: user.id } });
   if (!existing) redirect("/activities?error=not_found");
   const d = parse(formData);
@@ -96,7 +96,7 @@ export async function updateActivity(id: string, formData: FormData) {
 }
 
 export async function deleteActivity(id: string) {
-  const user = await requireUser();
+  const user = await requireMember();
   await db.activity.deleteMany({ where: { id, userId: user.id } });
   revalidatePath("/", "layout");
   redirect("/activities?ok=deleted");

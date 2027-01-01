@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist } from "next/font/google";
 import { headers } from "next/headers";
+import { Monitor } from "@/components/Monitor";
 import { InvalidShake } from "@/components/motion";
 import { BRAND, TAGLINE } from "@/lib/brand";
 import { env } from "@/lib/env";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </a>
         {children}
         <InvalidShake />
+        <Monitor />
       </body>
     </html>
   );

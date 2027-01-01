@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logout } from "@/app/(auth)/actions";
+import { roleLabel } from "@/lib/permissions";
 import { isStaff, type SessionUser } from "@/lib/session";
 import { Logo } from "./Logo";
 import { NavLinks, ThemeToggle, type NavItem } from "./client";
@@ -22,7 +23,7 @@ export function Sidebar({ user, items, area }: { user: SessionUser; items: NavIt
           <Avatar name={user.name} size={34} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{user.name}</div>
-            <div className="truncate text-xs text-muted">{user.role === "ADMIN" ? "Admin" : user.role === "COACH" ? "Coach" : "Member"}</div>
+            <div className="truncate text-xs text-muted">{roleLabel(user.role)}</div>
           </div>
           <ThemeToggle />
         </div>

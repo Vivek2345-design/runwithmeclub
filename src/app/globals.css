@@ -81,7 +81,8 @@
   --font-display: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
 }
 
-html { scroll-behavior: smooth; }
+/* The padding keeps whatever is scrolled to, or focused by keyboard, out from under the sticky header. */
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
 body { background: var(--bg); color: var(--ink); font-family: var(--font-geist-sans), system-ui, sans-serif; }
 h1, h2, h3, .display { font-family: var(--font-display), var(--font-geist-sans), system-ui, sans-serif; letter-spacing: -0.02em; }
 
@@ -173,6 +174,14 @@ textarea.input { min-height: 6rem; resize: vertical; }
 .table td { padding: .7rem .75rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .table tbody tr:last-child td { border-bottom: 0; }
+/* On a phone each row of these tables becomes a small block, so that no column is cut off. */
+@media (max-width: 639px) {
+  .table-stack thead { display: none; }
+  .table-stack tr { display: block; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+  .table-stack tbody tr:last-child { border-bottom: 0; }
+  .table-stack td { display: block; border: 0; padding: .1rem .5rem; }
+  .table-stack td[data-label]::before { content: attr(data-label); margin-right: .4rem; font-size: .75rem; color: var(--muted); }
+}
 
 .prose-club { line-height: 1.75; color: var(--ink); }
 .prose-club h2 { font-size: 1.25rem; font-weight: 700; margin: 2rem 0 .5rem; }

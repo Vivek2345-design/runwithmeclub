@@ -7,7 +7,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// role:   MEMBER | COACH | ADMIN        (COACH and ADMIN can open the admin area; only ADMIN can change roles or delete)
+// role:   MEMBER | SUPPORT | MODERATOR | MARKETING | FINANCE | EVENT_MANAGER | COACH | ADMIN
+//         Everything but MEMBER is staff; what each may do is in src/lib/permissions.ts
 // status: ACTIVE | SUSPENDED
 // plan:   FREE | MEMBER | ELITE
 model User {
@@ -16,6 +17,19 @@ model User {
   passwordHash     String?
   // Sign-in cookies carry this number. Raising it signs the account out everywhere (password changed or reset).
   sessionEpoch     Int       @default(0)
+  // Two-step sign-in. The secret is stored encrypted and recovery codes only as hashes.
+  totpSecret       String?
+  totpEnabledAt    DateTime?
+  // The last 30-second step accepted, so one code cannot be used twice
+  totpLastStep     Int?
+  recoveryHashes   String[]  @default([])
+  // Off: the name is not shown on public leaderboards and attendee lists
+  showOnBoards     Boolean   @default(true)
+  // 16 and 17 year olds. PENDING: waiting for a parent or guardian, member area closed. ASKED: asked, not blocked.
+  // GRANTED: agreed. Null: not needed or never asked.
+  guardianStatus   String?
+  guardianName     String?
+  guardianEmail    String?
   name             String
   role             String    @default("MEMBER")
   status           String    @default("ACTIVE")
@@ -45,8 +59,8 @@ model User {
   lastSyncAt           DateTime?
   syncStatus           String    @default("IDLE")
 
-  createdAt   DateTime @default(now())
-  lastLoginAt DateTime?
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
   // Email me about new events (can be switched off in Profile or via the unsubscribe link)
   emailEvents  Boolean   @default(true)
   // New-event popups are shown for events announced after this moment
@@ -54,14 +68,18 @@ model User {
 
   activities    Activity[]
   registrations Registration[]
-  workouts      Workout[]      @relation("AssignedWorkouts")
-  authored      Workout[]      @relation("AuthoredWorkouts")
+  workouts      Workout[]            @relation("AssignedWorkouts")
+  authored      Workout[]            @relation("AuthoredWorkouts")
   goals         Goal[]
   announcements Announcement[]
   events        Event[]
   resetTokens   PasswordResetToken[]
   campaigns     EmailCampaign[]
   payments      Payment[]
+
+  sessions         Session[]
+  consents         ConsentRecord[]
+  guardianRequests GuardianRequest[]
 }
 
 model Group {
@@ -102,35 +120,35 @@ model Activity {
 // type:   GROUP_RUN | RACE | WORKSHOP | SOCIAL
 // status: DRAFT | PUBLISHED | CANCELLED
 model Event {
-  id            String   @id @default(cuid())
-  slug          String   @unique
-  title         String
-  description   String
-  type          String   @default("GROUP_RUN")
-  status        String   @default("PUBLISHED")
-  startsAt      DateTime
-  endsAt        DateTime?
-  location      String
-  distanceKm    Float?
-  capacity      Int?
-  priceInr      Int      @default(0)
+  id                   String       @id @default(cuid())
+  slug                 String       @unique
+  title                String
+  description          String
+  type                 String       @default("GROUP_RUN")
+  status               String       @default("PUBLISHED")
+  startsAt             DateTime
+  endsAt               DateTime?
+  location             String
+  distanceKm           Float?
+  capacity             Int?
+  priceInr             Int          @default(0)
   // Optional external sign-up page (Google Form, payment page...). When set, the public "Register now" button opens it.
-  registrationUrl String?
+  registrationUrl      String?
   // Set once, when members were emailed / shown the popup; guarantees one announcement per event
-  notifiedAt    DateTime?
+  notifiedAt           DateTime?
   // Open registration: anyone can sign up with a short form, no account needed
-  openForm             Boolean   @default(false)
+  openForm             Boolean      @default(false)
   // What the open form asks, and whether the add-on is really a compulsory participation fee
-  askDob               Boolean   @default(false)
-  askEmergency         Boolean   @default(true)
-  binaryGender         Boolean   @default(false)
-  addonRequired        Boolean   @default(false)
+  askDob               Boolean      @default(false)
+  askEmergency         Boolean      @default(true)
+  binaryGender         Boolean      @default(false)
+  addonRequired        Boolean      @default(false)
   categoryLabel        String?
   bannerUrl            String?
   minAge               Int?
   registrationClosesAt DateTime?
   addonLabel           String?
-  addonPriceInr        Int       @default(0)
+  addonPriceInr        Int          @default(0)
   // A hosted payment page (e.g. Razorpay Payment Link) used while no gateway keys are set; staff mark payments by hand
   addonPaymentLink     String?
   // Razorpay Payment Button id ("pl_..."), shown instead of the link; also confirmed by hand
@@ -138,10 +156,10 @@ model Event {
   waiver               String?
   mapUrl               String?
   entries              EventEntry[]
-  hue           Int      @default(18)
-  createdById   String?
-  createdBy     User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt     DateTime @default(now())
+  hue                  Int          @default(18)
+  createdById          String?
+  createdBy            User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt            DateTime     @default(now())
 
   registrations Registration[]
 
@@ -278,25 +296,25 @@ model EmailCampaign {
 // A Razorpay order and its outcome. Rows are kept (userId set to null) if the member deletes their account, for accounting.
 // kind: EVENT | MEMBERSHIP     status: CREATED | PAID | FAILED | REFUNDED
 model Payment {
-  id                String    @id @default(cuid())
-  userId            String?
-  user              User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  kind              String
-  eventId           String?
+  id               String    @id @default(cuid())
+  userId           String?
+  user             User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind             String
+  eventId          String?
   // Set for a paid add-on bought through an open registration form (kind ADDON)
-  entryId           String?
-  plan              String?
-  description       String
-  amountPaise       Int
-  status            String    @default("CREATED")
+  entryId          String?
+  plan             String?
+  description      String
+  amountPaise      Int
+  status           String    @default("CREATED")
   // Which gateway took the payment: RAZORPAY | PHONEPE. The two id columns keep their original database names.
-  gateway           String    @default("RAZORPAY")
-  gatewayOrderId    String    @unique @map("razorpayOrderId")
-  gatewayPaymentId  String?   @unique @map("razorpayPaymentId")
+  gateway          String    @default("RAZORPAY")
+  gatewayOrderId   String    @unique @map("razorpayOrderId")
+  gatewayPaymentId String?   @unique @map("razorpayPaymentId")
   // Set when money was taken but the purchase could not be delivered (e.g. event filled up), so staff can refund it
-  note              String?
-  createdAt         DateTime  @default(now())
-  paidAt            DateTime?
+  note             String?
+  createdAt        DateTime  @default(now())
+  paidAt           DateTime?
 
   @@index([userId, eventId])
   @@index([status, createdAt])
@@ -307,22 +325,24 @@ model Payment {
 // A sign-up through an event's open form. token is the unguessable key to the member's own confirmation page.
 // status: CONFIRMED | CANCELLED
 model EventEntry {
-  id               String   @id @default(cuid())
-  eventId          String
-  event            Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  token            String   @unique
-  name             String
-  email            String
-  phone            String
-  gender           String
-  dateOfBirth      DateTime?
-  emergencyName    String
-  emergencyPhone   String
-  addon            Boolean  @default(false)
-  addonPaid        Boolean  @default(false)
-  waiverAcceptedAt DateTime?
-  status           String   @default("CONFIRMED")
-  createdAt        DateTime @default(now())
+  id                String    @id @default(cuid())
+  eventId           String
+  event             Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  token             String    @unique
+  name              String
+  email             String
+  phone             String
+  gender            String
+  dateOfBirth       DateTime?
+  emergencyName     String
+  emergencyPhone    String
+  addon             Boolean   @default(false)
+  addonPaid         Boolean   @default(false)
+  waiverAcceptedAt  DateTime?
+  // A parent or guardian agreed for an entrant under 18
+  guardianConsentAt DateTime?
+  status            String    @default("CONFIRMED")
+  createdAt         DateTime  @default(now())
 
   @@unique([eventId, email])
   @@index([eventId, createdAt])
@@ -345,4 +365,116 @@ model EmailOutbox {
   sentAt        DateTime?
 
   @@index([status, nextAttemptAt])
+}
+
+// One row per signed-in device. Removing the row signs that device out.
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// A link sent to a parent or guardian. Only a hash of the token is stored.
+model GuardianRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// What someone agreed to (or withdrew), and when. Rows are only ever added.
+// kind: TERMS | EMAIL_UPDATES | GUARDIAN     source: signup | profile | unsubscribe | guardian
+model ConsentRecord {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  version   String
+  granted   Boolean
+  source    String
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// What staff did. Holds ids rather than members' names, so deleting an account leaves no personal details behind.
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  actorId    String?
+  actorName  String
+  actorRole  String
+  action     String
+  targetType String?
+  targetId   String?
+  summary    String?
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+}
+
+// Switches for releasing features gradually. state: OFF | STAFF | ON. Known switches are listed in src/lib/flags.ts.
+model FeatureFlag {
+  key       String   @id
+  state     String
+  updatedAt DateTime @updatedAt
+}
+
+// One row per distinct error, counted. source: server | browser
+model ErrorReport {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
+  source      String
+  message     String
+  route       String?
+  digest      String?
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([lastSeenAt])
+}
+
+// Page speed measured in real visitors' browsers. Nothing here identifies a visitor.
+model WebVital {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  metric    String
+  value     Float
+  route     String
+  device    String
+
+  @@index([metric, createdAt])
+  @@index([createdAt])
+}
+
+// Background work that must survive a restart. status: PENDING | DONE | DEAD (gave up)
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  status      String    @default("PENDING")
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(6)
+  runAt       DateTime  @default(now())
+  // Stops the same work being queued twice
+  dedupeKey   String?   @unique
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([status, runAt])
 }

@@ -1,9 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportError } from "@/components/report-error";
 import "./globals.css";
 
 // Shown only when the site's outer frame itself fails, so it brings its own page and styles.
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  useEffect(() => {
+    if (!error.digest) reportError(error.message);
+  }, [error]);
   return (
     <html lang="en">
       <body className="antialiased">

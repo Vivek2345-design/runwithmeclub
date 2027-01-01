@@ -6,7 +6,7 @@ import { EmptyState, Field, Flash, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { audienceOptions } from "@/lib/campaign";
 import { fmtDate, fmtDateShort } from "@/lib/format";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { createAnnouncement, deleteAnnouncement, togglePin } from "../actions";
 import { sendEmailAction } from "../email-actions";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Announcements" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminAnnouncements({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireStaff();
+  await requirePermission("community");
   const sp = await searchParams;
   const [posts, options, emailed] = await Promise.all([
     db.announcement.findMany({ orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], include: { author: { select: { name: true } } } }),

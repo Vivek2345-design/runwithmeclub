@@ -52,7 +52,7 @@ export function PageHeader({ title, description, actions, back }: { title: strin
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {back && (
-          <Link href={back.href} className="mb-1 inline-block text-sm text-muted hover:text-ink">
+          <Link href={back.href} className="mb-1 inline-flex min-h-6 items-center text-sm text-muted hover:text-ink">
             &larr; {back.label}
           </Link>
         )}
@@ -89,11 +89,12 @@ export function EmptyState({ icon, title, text, action }: { icon?: React.ReactNo
   );
 }
 
-export function SectionHeading({ eyebrow, title, text, center }: { eyebrow?: string; title: string; text?: string; center?: boolean }) {
+/** `as="h1"` where the heading is the page's own title; every page needs exactly one. */
+export function SectionHeading({ eyebrow, title, text, center, as: Tag = "h2" }: { eyebrow?: string; title: string; text?: string; center?: boolean; as?: "h1" | "h2" }) {
   return (
     <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
       {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-      <h2 className="text-3xl font-extrabold sm:text-4xl">{title}</h2>
+      <Tag className="text-3xl font-extrabold sm:text-4xl">{title}</Tag>
       {text && <p className="mt-3 text-base text-muted sm:text-lg">{text}</p>}
     </div>
   );
@@ -166,6 +167,19 @@ const MESSAGES: Record<string, string> = {
   reset_invalid: "That reset link is invalid or has expired. Please request a new one.",
   published: "Published.",
   temp_password: "Temporary password set. Share it with the member securely; they should change it after signing in.",
+  two_step_expired: "That took too long. Please log in again.",
+  bad_code: "That code isn't right. Codes change every 30 seconds, so try the current one.",
+  two_step_required: "Please switch on two-step sign-in before using the admin area.",
+  recovery_used: "You used a recovery code. Each works once, so make new ones if you're running low.",
+  two_step_off: "Two-step sign-in is switched off.",
+  device_signed_out: "That device has been signed out.",
+  devices_signed_out: "All other devices have been signed out.",
+  guardian_asked: "We've emailed your parent or guardian. The link works for 7 days.",
+  guardian_not_sent: "The email to your parent or guardian didn't go. Check the address and send it again.",
+  guardian_invalid: "Enter their name and an email address that isn't your own.",
+  guardian_needed: "This needs your parent or guardian's consent first.",
+  export_denied: "Your password didn't match, or too many downloads were made. Try again later.",
+  no_permission: "Your role doesn't allow that. Ask an admin if you need it.",
 };
 
 /** Good news that is not yet "done", so it gets no tick. */

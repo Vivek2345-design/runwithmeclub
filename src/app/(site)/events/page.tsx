@@ -27,7 +27,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   };
   return (
     <div className="container-x py-14">
-      <SectionHeading eyebrow="Events" title={past ? "Past events" : "Upcoming events"} text={past ? "Runs, races and socials we've done together." : "Register in one tap. If an event is full, join the waitlist and we'll move you up when a spot opens."} />
+      <SectionHeading as="h1" eyebrow="Events" title={past ? "Past events" : "Upcoming events"} text={past ? "Runs, races and socials we've done together." : "Register in one tap. If an event is full, join the waitlist and we'll move you up when a spot opens."} />
       <div className="mb-8 mt-8 flex flex-wrap items-center gap-2">
         <GlideTabs label="Type of event" active={type ?? "all"} tabs={[{ id: "all", href: q({ type: undefined }), label: "All" }, ...Object.entries(EVENT_TYPES).map(([k, v]) => ({ id: k, href: q({ type: k }), label: v.label }))]} />
         {past && (

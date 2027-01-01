@@ -5,7 +5,7 @@ import { Badge, EmptyState, Flash, PageHeader } from "@/components/ui";
 import { audienceOptions } from "@/lib/campaign";
 import { db } from "@/lib/db";
 import { fmtDateTime } from "@/lib/format";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { discardEmail, retryEmail } from "../actions";
 import { sendEmailAction } from "../email-actions";
 
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const KIND = { ANNOUNCEMENT: "Announcement", EVENT: "Event", GROUP: "Group", CUSTOM: "Custom" } as const;
 
 export default async function EmailPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireStaff();
+  await requirePermission("email");
   const sp = await searchParams;
   const [options, recent, stuck] = await Promise.all([
     audienceOptions(),

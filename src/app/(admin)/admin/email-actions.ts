@@ -2,10 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { rateLimited } from "@/lib/auth";
 import { isRecentDuplicate, resolveAudience, sendCampaign, siteUrl, type CampaignKind } from "@/lib/campaign";
 import { db } from "@/lib/db";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 
 const schema = z.object({
   audience: z.string().min(2).max(80),
@@ -21,7 +22,7 @@ const adminPath = (p?: string) => (p && /^\/admin(\/[A-Za-z0-9_-]+)*$/.test(p) ?
 
 /** The "email members" button: sends one message to an audience, records it, and returns to the page it was clicked on. */
 export async function sendEmailAction(formData: FormData) {
-  const staff = await requireStaff();
+  const staff = await requirePermission("email");
   const parsed = schema.safeParse(Object.fromEntries(formData));
   const back = adminPath(typeof formData.get("returnTo") === "string" ? String(formData.get("returnTo")) : undefined);
   if (!parsed.success) redirect(`${back}?error=invalid`);
@@ -46,6 +47,7 @@ export async function sendEmailAction(formData: FormData) {
     cta = { label: "Open your dashboard", url: siteUrl("/dashboard") };
   }
 
+  await audit(staff, "email.campaign_sent", { type: "campaign" }, `"${d.subject}" to ${aud.label} (${aud.recipients.length})`);
   // Sent after the response so the page doesn't wait on the email provider; the result is logged under Admin > Email.
   void sendCampaign({ staffId: staff.id, kind: d.kind as CampaignKind, refId: d.refId, audience: d.audience, subject: d.subject, body: d.message, cta });
   redirect(`${back}?ok=email_sent`);

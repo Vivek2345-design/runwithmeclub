@@ -5,14 +5,14 @@ import { EmptyState, Field, Flash, PageHeader } from "@/components/ui";
 import { METRIC_INFO, challengeState } from "@/lib/challenges";
 import { db } from "@/lib/db";
 import { fmtDateShort } from "@/lib/format";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { createChallenge, deleteChallenge } from "../actions";
 
 export const metadata: Metadata = { title: "Challenges" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminChallenges({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireStaff();
+  await requirePermission("community");
   const sp = await searchParams;
   const list = await db.challenge.findMany({ orderBy: { startDate: "desc" } });
   const now = new Date();

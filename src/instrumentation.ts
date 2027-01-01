@@ -1,10 +1,15 @@
 import type { Instrumentation } from "next";
 
 // One line of JSON for every server error, so the host's log search can filter on "request_failed". The route is
-// the file pattern (/reset-password/[token]), never the real address, so private links stay out of the logs.
-export const onRequestError: Instrumentation.onRequestError = (err, request, context) => {
+// the file pattern (/reset-password/[token]), never the real address, so private links stay out of the logs. It is also
+// kept under Admin > System, where the first of its kind emails the admins.
+export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
   const e = err as { message?: string; digest?: string };
   console.error(JSON.stringify({ level: "error", event: "request_failed", time: new Date().toISOString(), method: request.method, route: context.routePath, kind: context.routeType, digest: e.digest, message: e.message?.split("\n")[0]?.slice(0, 200) }));
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { recordError } = await import("./lib/errors");
+    await recordError({ source: "server", message: e.message ?? String(err), route: context.routePath, digest: e.digest });
+  }
 };
 
 // Runs once when the production server starts. Refuses to boot with unsafe configuration.
@@ -32,6 +37,8 @@ export async function register() {
   startDailyReport();
   const { startOutbox } = await import("./lib/email");
   startOutbox();
+  const { startWorker } = await import("./lib/worker");
+  startWorker();
 }
 
 // Sign-up does not prove who owns an address, so an ADMIN_EMAILS entry without an account is open to the first

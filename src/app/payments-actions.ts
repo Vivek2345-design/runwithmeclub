@@ -6,6 +6,7 @@ import { z } from "zod";
 import { rateLimited } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { awaitingGuardian } from "@/lib/member-guard";
 import { confirmAddonCheckout, confirmCheckout, startAddonPayment, startPayment, type Checkout } from "@/lib/payments";
 import { paymentEmail } from "@/lib/receipts";
 import { getUser } from "@/lib/session";
@@ -29,6 +30,7 @@ export async function startCheckout(input: unknown): Promise<StartResult> {
   }
   const user = await getUser();
   if (!user) return { error: "Please log in first." };
+  if (await awaitingGuardian(user)) return { error: "Your parent or guardian needs to give consent first." };
   if (p.data.kind === "EVENT" && needsStravaConnection(user, env.requireStrava)) return { error: "Please connect Strava before registering for events." };
   if (rateLimited(`pay:${user.id}`, 10, 10 * 60 * 1000)) return { error: "Too many attempts. Please wait a few minutes." };
   // Checked before any money moves, so nobody pays for an event they are too young to enter.

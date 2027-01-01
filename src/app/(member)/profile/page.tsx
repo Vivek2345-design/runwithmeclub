@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { GuardianForm } from "@/components/GuardianForm";
 import { SubmitButton, ConfirmButton } from "@/components/client";
 import { Avatar, Badge, Field, Flash, PageHeader } from "@/components/ui";
 import { PLANS, type PlanKey } from "@/lib/brand";
+import { CONSENT_LABELS, consentHistory, type ConsentKind } from "@/lib/consent";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { fmtDate, inr } from "@/lib/format";
+import { fmtDate, fmtTime, inr } from "@/lib/format";
+import { guardianMissing, guardianPending } from "@/lib/guardian";
 import { STATES, TSHIRT_SIZES, ageOn } from "@/lib/member-fields";
 import { needsStravaConnection } from "@/lib/strava-gate";
-import { requireUser } from "@/lib/session";
-import { changePassword, deleteAccount, disconnectStrava, updateProfile, updateTraining } from "./actions";
+import { roleLabel } from "@/lib/permissions";
+import { deviceName, requireUser } from "@/lib/session";
+import { changePassword, deleteAccount, disconnectStrava, signOutDevice, signOutOtherDevices, updatePrivacy, updateProfile, updateTraining } from "./actions";
 
 export const metadata: Metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
@@ -20,6 +25,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const stravaMsg = sp.strava;
   const payments = await db.payment.findMany({ where: { userId: user.id, status: { in: ["PAID", "REFUNDED"] } }, orderBy: { createdAt: "desc" }, take: 20 });
   const stravaRequired = needsStravaConnection({ role: user.role, stravaId: null }, env.requireStrava);
+  const [devices, consents] = await Promise.all([
+    db.session.findMany({ where: { userId: user.id, expiresAt: { gt: new Date() } }, orderBy: { lastSeenAt: "desc" }, take: 20 }),
+    consentHistory(user.id),
+  ]);
+  const needsConsent = guardianPending(user) || guardianMissing(user);
 
   return (
     <>
@@ -31,9 +41,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <div className="min-w-0 flex-1">
           <div className="text-xl font-extrabold">{user.name}</div>
           <div className="text-sm text-muted">{user.email} &middot; joined {fmtDate(user.createdAt)}</div>
-          <div className="mt-2 flex flex-wrap gap-2"><Badge tone="badge-brand">{plan.name} plan</Badge>{user.group && <Badge tone="badge-teal">{user.group.name}</Badge>}{user.role !== "MEMBER" && <Badge>{user.role === "ADMIN" ? "Admin" : "Coach"}</Badge>}{user.membershipUntil && <Badge>Valid until {fmtDate(user.membershipUntil)}</Badge>}</div>
+          <div className="mt-2 flex flex-wrap gap-2"><Badge tone="badge-brand">{plan.name} plan</Badge>{user.group && <Badge tone="badge-teal">{user.group.name}</Badge>}{user.role !== "MEMBER" && <Badge>{roleLabel(user.role)}</Badge>}{user.membershipUntil && <Badge>Valid until {fmtDate(user.membershipUntil)}</Badge>}</div>
         </div>
       </div>
+
+      {needsConsent && (
+        <section className="card mb-6 space-y-3 !border-brand/40" aria-labelledby="consent-title">
+          <h2 id="consent-title" className="font-bold">Parent or guardian consent</h2>
+          <p className="text-sm text-muted">You are under 18, so we need a parent or guardian to agree to your membership.{user.guardianEmail ? ` We last asked ${user.guardianEmail}.` : ""}</p>
+          <GuardianForm from="/profile" name={user.guardianName} email={user.guardianEmail} />
+        </section>
+      )}
 
       {payments.length > 0 && (
         <section className="card mb-6">
@@ -106,6 +124,51 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               </div>
               <SubmitButton>Update password</SubmitButton>
             </form>
+          </section>
+
+          <section className="card">
+            <div className="flex items-center justify-between gap-3"><h2 className="font-bold">Two-step sign-in</h2><Badge tone={user.totpEnabledAt ? "badge-good" : ""}>{user.totpEnabledAt ? "On" : "Off"}</Badge></div>
+            <p className="mb-3 mt-2 text-sm text-muted">A code from your phone as well as your password.{user.role !== "MEMBER" && !user.totpEnabledAt ? " Strongly advised for staff accounts." : ""}</p>
+            <Link href="/profile/two-step" className="btn btn-sm">{user.totpEnabledAt ? "Manage" : "Set up"}</Link>
+          </section>
+
+          <section className="card">
+            <h2 className="font-bold">Signed-in devices</h2>
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {devices.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+                  <span>{deviceName(s.userAgent)}<span className="block text-xs text-muted">Last used {fmtDate(s.lastSeenAt)}, {fmtTime(s.lastSeenAt)}</span></span>
+                  {s.id === user.sessionId ? <Badge tone="badge-good">This device</Badge> : <form action={signOutDevice.bind(null, s.id)}><button className="btn btn-sm" aria-label={`Sign out ${deviceName(s.userAgent)}, last used ${fmtDate(s.lastSeenAt)}`}>Sign out</button></form>}
+                </li>
+              ))}
+              {devices.length === 0 && <li className="py-2 text-muted">Devices appear here after your next login.</li>}
+            </ul>
+            <form action={signOutOtherDevices} className="mt-3"><ConfirmButton message="Sign out every other device?" className="btn btn-sm">Sign out all other devices</ConfirmButton></form>
+          </section>
+
+          <section className="card">
+            <h2 className="font-bold">Privacy</h2>
+            <form action={updatePrivacy} className="mt-3 space-y-3">
+              <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="showOnBoards" defaultChecked={user.showOnBoards} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" /><span><b>Show my name on public lists</b><br /><span className="text-muted">Leaderboards, challenge standings and event attendee lists. Switched off, you appear as &ldquo;Private runner&rdquo;; club staff still see your name.</span></span></label>
+              <SubmitButton>Save</SubmitButton>
+            </form>
+          </section>
+
+          <section className="card">
+            <h2 className="font-bold">Your data</h2>
+            <p className="mb-3 mt-1 text-sm text-muted">Download your profile, activities, registrations, payments, goals and consents as a file.</p>
+            <form action="/profile/export" method="post" className="flex flex-wrap items-end gap-3">
+              <div className="min-w-48 flex-1"><Field label="Confirm with your password" htmlFor="xpw"><input id="xpw" name="password" type="password" className="input" required autoComplete="current-password" /></Field></div>
+              <button className="btn">Download my data</button>
+            </form>
+            {consents.length > 0 && (
+              <>
+                <h3 className="mt-5 text-sm font-bold">What you have agreed to</h3>
+                <ul className="mt-2 space-y-1 text-sm text-muted">
+                  {consents.map((c) => <li key={c.id}>{fmtDate(c.createdAt)}: {CONSENT_LABELS[c.kind as ConsentKind] ?? c.kind}, <span className="font-medium text-ink">{c.granted ? "agreed" : "withdrawn"}</span></li>)}
+                </ul>
+              </>
+            )}
           </section>
 
           <section className="card !border-bad/40">

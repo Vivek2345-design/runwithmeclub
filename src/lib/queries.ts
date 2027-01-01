@@ -42,15 +42,24 @@ async function standings(range: { start: Date; end: Date }, metric: Metric) {
   return rows.map((r) => ({ userId: r.userId, value: score(r), km: (r._sum.distance ?? 0) / 1000, runs: r._count._all })).sort((a, b) => b.value - a.value);
 }
 
-/** Adds names and ranks to the rows that will be shown. */
-async function named(rows: Awaited<ReturnType<typeof standings>>) {
-  const users = await db.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, name: true } });
-  const names = new Map(users.map((u) => [u.id, u.name]));
-  return rows.map((r, i) => ({ rank: i + 1, userId: r.userId, name: names.get(r.userId) ?? "Member", value: round(r.value), km: round(r.km), runs: r.runs }));
+/** What stands in for the name of a member who has chosen not to be on public lists. */
+export const PRIVATE_NAME = "Private runner";
+
+type Seen = { showHidden?: boolean; viewerId?: string };
+
+/** Adds names and ranks to the rows that will be shown. Staff (`showHidden`) and the member themself still see a hidden name. */
+async function named(rows: Awaited<ReturnType<typeof standings>>, { showHidden = false, viewerId }: Seen = {}) {
+  const users = await db.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, name: true, showOnBoards: true } });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  return rows.map((r, i) => {
+    const u = byId.get(r.userId);
+    const hidden = Boolean(u && !u.showOnBoards && !showHidden && r.userId !== viewerId);
+    return { rank: i + 1, userId: r.userId, name: hidden ? PRIVATE_NAME : (u?.name ?? "Member"), hidden, value: round(r.value), km: round(r.km), runs: r.runs };
+  });
 }
 
-export async function leaderboard(range: { start: Date; end: Date }, metric: Metric = "DISTANCE", limit = 10) {
-  return named((await standings(range, metric)).slice(0, limit));
+export async function leaderboard(range: { start: Date; end: Date }, metric: Metric = "DISTANCE", limit = 10, seen: Seen = {}) {
+  return named((await standings(range, metric)).slice(0, limit), seen);
 }
 
 /** A challenge's figures count everyone taking part, not only the names on screen. */
@@ -58,7 +67,7 @@ export async function challengeStandings(range: { start: Date; end: Date }, metr
   const all = await standings(range, metric);
   const at = all.findIndex((r) => r.userId === userId);
   return {
-    top: await named(all.slice(0, shown)),
+    top: await named(all.slice(0, shown), { viewerId: userId }),
     participants: all.length,
     total: round(all.reduce((sum, r) => sum + r.value, 0)),
     mine: at < 0 ? null : { rank: at + 1, value: round(all[at].value) },

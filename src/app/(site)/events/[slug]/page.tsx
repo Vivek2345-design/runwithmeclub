@@ -12,7 +12,9 @@ import { OpenRegistrationForm } from "@/components/OpenRegistrationForm";
 import { entriesOpen, gendersFor } from "@/lib/entries";
 import { RUNNING_STATUSES } from "@/lib/event-status";
 import { registerForEvent } from "./register-actions";
+import { isEnabled } from "@/lib/flags";
 import { db } from "@/lib/db";
+import { PRIVATE_NAME } from "@/lib/queries";
 import { env } from "@/lib/env";
 import { EVENT_TYPES, fmtDateLong, fmtDateShort, fmtTime, inr, publicName } from "@/lib/format";
 import { hasPaidForEvent } from "@/lib/payments";
@@ -48,7 +50,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const club = !e.registrationUrl && !form;
   const [counts, faces, mine, paid, taken] = await Promise.all([
     club ? db.registration.groupBy({ by: ["status"], where: { eventId: e.id, status: { in: ["GOING", "WAITLIST"] } }, _count: { _all: true } }) : [],
-    club ? db.registration.findMany({ where: { eventId: e.id, status: "GOING" }, orderBy: { createdAt: "asc" }, take: 30, select: { id: true, user: { select: { name: true } } } }) : [],
+    club ? db.registration.findMany({ where: { eventId: e.id, status: "GOING" }, orderBy: { createdAt: "asc" }, take: 30, select: { id: true, user: { select: { id: true, name: true, showOnBoards: true } } } }) : [],
     club && user ? db.registration.findUnique({ where: { eventId_userId: { eventId: e.id, userId: user.id } }, select: { status: true } }) : null,
     env.paymentsEnabled && e.priceInr > 0 && user ? hasPaidForEvent(user.id, e.id) : false,
     form ? db.eventEntry.count({ where: { eventId: e.id, status: "CONFIRMED", ...(e.addonRequired ? { addonPaid: true } : {}) } }) : 0,
@@ -130,7 +132,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
               <h2 className="mb-1 text-xl font-bold">{!formOpen ? "Registration" : e.addonRequired ? "Register" : "Register for free"}</h2>
               {formOpen && e.registrationClosesAt && <p className="mb-4 text-sm text-muted">Registrations close on {fmtDateLong(e.registrationClosesAt)} or when slots are filled.</p>}
               {formOpen && !formFull ? (
-                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob || Boolean(e.minAge)} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)} preloadCheckout={razorpay && e.addonRequired}
+                <OpenRegistrationForm action={registerForEvent.bind(null, e.id)} genders={gendersFor(e)} askDob={e.askDob || Boolean(e.minAge)} askEmergency={e.askEmergency} category={e.categoryLabel} addonRequired={e.addonRequired} addonLabel={e.addonLabel} addonPrice={e.addonPriceInr} waiver={e.waiver} canPayOnline={env.paymentsEnabled || Boolean(e.addonPaymentLink || e.addonButtonId)} preloadCheckout={razorpay && e.addonRequired} guardianConsent={await isEnabled("guardian_consent")}
                   defaults={{ name: user?.name, email: user?.email, phone: user?.phone ?? undefined }} />
               ) : <p className="text-sm font-semibold text-warn">{formFull ? "All slots are filled." : "Registration is closed."}</p>}
             </section>
@@ -142,9 +144,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             <p className="mt-3 text-sm text-muted">Be the first to register.</p>
           ) : (
             <ul className="mt-4 flex flex-wrap gap-3">
-              {faces.map((r) => (
-                <li key={r.id} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm"><Avatar name={r.user.name} size={26} />{publicName(r.user.name)}</li>
-              ))}
+              {faces.map((r) => {
+                const named = r.user.showOnBoards || r.user.id === user?.id;
+                return <li key={r.id} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm"><Avatar name={named ? r.user.name : PRIVATE_NAME} size={26} />{named ? publicName(r.user.name) : PRIVATE_NAME}</li>;
+              })}
               {goingCount > faces.length && <li className="self-center text-sm text-muted">+{goingCount - faces.length} more</li>}
             </ul>
           )}

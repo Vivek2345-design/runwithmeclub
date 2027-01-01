@@ -1,7 +1,9 @@
 import { BRAND } from "./brand";
+import { sendToMembers, type BulkPayload, type Outcome } from "./bulk";
 import { db } from "./db";
 import { env } from "./env";
-import { layout, sendBatch, type Mail } from "./email";
+import { layout, type Mail } from "./email";
+import { enqueue, runJobNow, type Handlers } from "./jobs";
 import { unsubUrl } from "./unsub";
 
 export type Recipient = { id: string; name: string; email: string };
@@ -66,17 +68,38 @@ export function campaignMail(user: { id: string; name: string; email: string }, 
   };
 }
 
+export const CAMPAIGN_JOB = "send-campaign";
+type CampaignPayload = BulkPayload & { campaignId: string; test: boolean; subject: string; body: string; cta?: { label: string; url: string } };
+
+async function deliver(payload: CampaignPayload, job: { id: string }): Promise<Outcome> {
+  return sendToMembers(
+    job,
+    payload,
+    async (ids) => {
+      // Anyone who has unsubscribed since is left out. A test to yourself goes whatever your setting is.
+      const members = await db.user.findMany({ where: { id: { in: ids }, ...(payload.test ? {} : OPTED_IN) }, select: { id: true, name: true, email: true }, orderBy: { createdAt: "asc" } });
+      return members.map((u) => campaignMail(u, payload));
+    },
+    (outcome) => db.emailCampaign.updateMany({ where: { id: payload.campaignId }, data: outcome }),
+  );
+}
+
+export const campaignHandlers: Handlers = { [CAMPAIGN_JOB]: deliver };
+
 /** Sends the same message to everyone in an audience and records it. Returns null if the audience is unknown or empty. */
 export async function sendCampaign(input: { staffId: string; kind: CampaignKind; refId?: string; audience: string; subject: string; body: string; cta?: { label: string; url: string } }) {
   const aud = await resolveAudience(input.audience, input.staffId);
   if (!aud || aud.recipients.length === 0) return null;
-  const campaign = await db.emailCampaign.create({
-    data: { createdById: input.staffId, kind: input.kind, refId: input.refId ?? null, audience: aud.label, subject: input.subject, body: input.body, recipients: aud.recipients.length },
+  const { campaignId, jobId } = await db.$transaction(async (tx) => {
+    const campaign = await tx.emailCampaign.create({
+      data: { createdById: input.staffId, kind: input.kind, refId: input.refId ?? null, audience: aud.label, subject: input.subject, body: input.body, recipients: aud.recipients.length },
+    });
+    const payload = { campaignId: campaign.id, test: input.audience === "me", ids: aud.recipients.map((r) => r.id), subject: input.subject, body: input.body, cta: input.cta };
+    return { campaignId: campaign.id, jobId: (await enqueue(CAMPAIGN_JOB, payload, { tx }))! };
   });
-  const result = await sendBatch(aud.recipients.map((u) => campaignMail(u, input)));
-  await db.emailCampaign.update({ where: { id: campaign.id }, data: { sent: result.sent, failed: result.failed } });
+  const result = (await runJobNow<Outcome>(jobId, campaignHandlers)) ?? { sent: 0, failed: 0 };
   console.log(`[campaign] "${input.subject}" to ${aud.label}: ${result.sent} sent, ${result.failed} failed of ${aud.recipients.length}`);
-  return { campaignId: campaign.id, recipients: aud.recipients.length, ...result };
+  return { campaignId, recipients: aud.recipients.length, ...result };
 }
 
 /** True if the same person already sent this subject to this audience a moment ago (double click / resubmit). */

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { signup, type SignupState } from "@/app/(auth)/actions";
-import { STATES, TSHIRT_SIZES } from "@/lib/member-fields";
+import { STATES, TSHIRT_SIZES, ageOn } from "@/lib/member-options";
 import { revealErrors } from "./motion";
 import { Field, Spinner, Steps } from "./ui";
 
@@ -19,13 +19,16 @@ function matchPasswords(ev: React.FormEvent<HTMLInputElement>) {
   if (first && second) second.setCustomValidity(second.value && first.value !== second.value ? "The two passwords don't match." : "");
 }
 
-export function SignupForm({ stravaRequired, maxDob, minDob }: { stravaRequired: boolean; maxDob: string; minDob: string }) {
+export function SignupForm({ stravaRequired, maxDob, minDob, guardianConsent }: { stravaRequired: boolean; maxDob: string; minDob: string; guardianConsent: boolean }) {
   const [state, action, pending] = useActionState<SignupState, FormData>(signup, null);
   const e = state?.errors ?? {};
   const v = state?.values ?? {};
   // Uncontrolled inputs are reset after each submit, so re-fill from the returned values (never passwords).
   const key = state ? JSON.stringify(state.values) : "new";
   const [show, setShow] = useState(false);
+  const [dob, setDob] = useState(v.dateOfBirth ?? "");
+  // Under 18s join only once a parent or guardian agrees, so ask who that is.
+  const minor = guardianConsent && /^\d{4}-\d{2}-\d{2}$/.test(dob) && ageOn(new Date(`${dob}T00:00:00.000Z`)) < 18;
   const form = useRef<HTMLFormElement>(null);
   /** Marks a field as wrong, for screen readers, the red border and the shake. */
   const bad = (k: string) => (e[k] ? { "aria-invalid": true, "aria-describedby": `err-${k}` } : {});
@@ -59,7 +62,7 @@ export function SignupForm({ stravaRequired, maxDob, minDob }: { stravaRequired:
       <fieldset className="space-y-4">
         <legend className="mb-1 text-sm font-bold">About you</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date of birth" htmlFor="dateOfBirth"><input id="dateOfBirth" name="dateOfBirth" type="date" className="input" required min={minDob} max={maxDob} autoComplete="bday" defaultValue={v.dateOfBirth} {...bad("dateOfBirth")} /><Err id="err-dateOfBirth" msg={e.dateOfBirth} /></Field>
+          <Field label="Date of birth" htmlFor="dateOfBirth"><input id="dateOfBirth" name="dateOfBirth" type="date" className="input" required min={minDob} max={maxDob} autoComplete="bday" defaultValue={v.dateOfBirth} onChange={(ev) => setDob(ev.currentTarget.value)} {...bad("dateOfBirth")} /><Err id="err-dateOfBirth" msg={e.dateOfBirth} /></Field>
           <Field label="Contact number" htmlFor="phone"><input id="phone" name="phone" type="tel" inputMode="tel" className="input" required autoComplete="tel" placeholder="+91 98765 43210" defaultValue={v.phone} {...bad("phone")} /><Err id="err-phone" msg={e.phone} /></Field>
         </div>
         <Field label="T-shirt size" htmlFor="tshirtSize" hint="Used for club and race T-shirts.">
@@ -70,6 +73,15 @@ export function SignupForm({ stravaRequired, maxDob, minDob }: { stravaRequired:
           <Err id="err-tshirtSize" msg={e.tshirtSize} />
         </Field>
       </fieldset>
+
+      {minor && (
+        <fieldset className="space-y-4 rounded-xl border border-line p-4">
+          <legend className="px-1 text-sm font-bold">Parent or guardian</legend>
+          <p className="text-sm text-muted">Because you are under 18, we&rsquo;ll email them to ask for their consent. Your member area opens once they agree.</p>
+          <Field label="Their name" htmlFor="guardianName"><input id="guardianName" name="guardianName" className="input" required minLength={2} maxLength={80} defaultValue={v.guardianName} {...bad("guardianName")} /><Err id="err-guardianName" msg={e.guardianName} /></Field>
+          <Field label="Their email" htmlFor="guardianEmail"><input id="guardianEmail" name="guardianEmail" type="email" className="input" required maxLength={254} defaultValue={v.guardianEmail} {...bad("guardianEmail")} /><Err id="err-guardianEmail" msg={e.guardianEmail} /></Field>
+        </fieldset>
+      )}
 
       <fieldset className="space-y-4">
         <legend className="mb-1 text-sm font-bold">Address</legend>

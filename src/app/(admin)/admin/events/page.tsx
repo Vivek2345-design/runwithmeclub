@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { statusBadge } from "@/lib/event-status";
 import { EVENT_TYPES, fmtDate, fmtTime, inr } from "@/lib/format";
 import { paging } from "@/lib/paging";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { SubmitButton } from "@/components/client";
 import { sendReportNow } from "../actions";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Manage events" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminEvents({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; past?: string; page?: string }> }) {
-  await requireStaff();
+  await requirePermission("events");
   const sp = await searchParams;
   const past = sp.past === "1";
   const where = { startsAt: past ? { lt: new Date() } : { gte: new Date() } };

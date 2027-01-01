@@ -38,7 +38,7 @@ export function entrySchemaFor(o: FormOptions) {
 }
 
 export const entrySchema = entrySchemaFor({ askDob: false, askEmergency: true, binaryGender: false });
-export type EntryInput = Omit<z.infer<typeof entrySchema>, "dateOfBirth"> & { dateOfBirth?: string; addon: boolean; waiverAccepted: boolean };
+export type EntryInput = Omit<z.infer<typeof entrySchema>, "dateOfBirth"> & { dateOfBirth?: string; addon: boolean; waiverAccepted: boolean; guardianAgreed?: boolean };
 
 type EventWindow = { openForm: boolean; status: string; startsAt: Date; registrationClosesAt: Date | null };
 
@@ -70,6 +70,7 @@ export async function registerEntry(eventId: string, d: EntryInput): Promise<Ent
     const data = {
       name: d.name, email: d.email, phone: d.phone, gender: d.gender, dateOfBirth: d.dateOfBirth ? parseEventDob(d.dateOfBirth) : null, emergencyName: d.emergencyName, emergencyPhone: d.emergencyPhone,
       addon: Boolean(e.addonLabel) && (e.addonRequired || d.addon), waiverAcceptedAt: e.waiver ? new Date() : null,
+      guardianConsentAt: d.guardianAgreed ? new Date() : null,
       status: "CONFIRMED", token: randomBytes(24).toString("base64url"),
     };
     const row = existing

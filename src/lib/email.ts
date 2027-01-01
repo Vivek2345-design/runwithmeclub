@@ -133,11 +133,14 @@ function payload(m: Mail) {
   return { from: env.emailFrom, to: [m.to], subject: m.subject, text: m.text, html: m.html ?? layout(m.subject, m.text), reply_to: m.replyTo ?? CONTACT_EMAIL, ...(m.headers ? { headers: m.headers } : {}) };
 }
 
+export type BatchResult = { sent: number; failed: number; quota?: boolean };
+
 /**
  * Sends many emails through Resend's batch endpoint (up to 100 per request; we use 50), one batch at a time so we stay
  * under Resend's request-rate limit. Stops early if the daily/monthly quota is hit. Never throws.
+ * With `key`, Resend ignores a repeat of the same batch for 24 hours, so a retry after a crash does not send twice.
  */
-export async function sendBatch(mails: Mail[], size = 50): Promise<{ sent: number; failed: number }> {
+export async function sendBatch(mails: Mail[], size = 50, key?: string): Promise<BatchResult> {
   if (mails.length === 0) return { sent: 0, failed: 0 };
   if (!env.resendApiKey) {
     if (process.env.NODE_ENV === "production") console.error(`[email] RESEND_API_KEY is not set; dropped ${mails.length} emails "${mails[0].subject}"`);
@@ -153,13 +156,15 @@ export async function sendBatch(mails: Mail[], size = 50): Promise<{ sent: numbe
       try {
         const res = await request("https://api.resend.com/emails/batch", {
           method: "POST",
-          headers: { Authorization: `Bearer ${env.resendApiKey}`, "Content-Type": "application/json" },
+          headers: { Authorization: `Bearer ${env.resendApiKey}`, "Content-Type": "application/json", ...(key ? { "Idempotency-Key": `${key}-${i}` } : {}) },
           body: JSON.stringify(chunk.map(payload)),
         });
         if (res.ok) { ok = true; break; }
         const text = (await res.text()).slice(0, 200);
+        // The key was already used: an earlier try delivered this batch (someone has since left the list).
+        if (res.status === 409 && text.includes("invalid_idempotent_request")) { ok = true; break; }
         console.error(`[email] Resend rejected a batch of ${chunk.length} (${res.status}): ${text}`);
-        if (res.status === 429 && /quota/i.test(text)) { failed += mails.length - sent; return { sent, failed }; }
+        if (res.status === 429 && /quota/i.test(text)) { failed += mails.length - sent; return { sent, failed, quota: true }; }
         if (res.status !== 429) break; // a bad request will not succeed on retry
         await sleep(1500);
       } catch (e) {

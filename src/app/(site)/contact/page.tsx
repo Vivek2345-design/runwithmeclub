@@ -13,9 +13,9 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
   return (
     <div className="container-x grid grid-cols-1 gap-10 py-14 lg:grid-cols-[1fr_1.2fr]">
       <div>
-        <SectionHeading eyebrow="Contact" title="Let&rsquo;s talk running" text="Questions about joining, memberships, events or partnerships? Send us a note and a coach or run leader will reply." />
+        <SectionHeading as="h1" eyebrow="Contact" title="Let&rsquo;s talk running" text="Questions about joining, memberships, events or partnerships? Send us a note and a coach or run leader will reply." />
         <ul className="mt-8 space-y-4 text-sm">
-          <li className="flex items-center gap-3"><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Mail size={19} /></span><a className="hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></li>
+          <li className="flex items-center gap-3"><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Mail size={19} /></span><a className="inline-flex min-h-6 items-center hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></li>
           <li className="flex items-center gap-3"><span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-teal-soft text-teal"><MessageCircle size={19} /></span>We usually reply within two working days.</li>
           <li className="text-sm text-muted">This website belongs to <strong className="text-ink">{LEGAL_ENTITY}</strong>.</li>
         </ul>

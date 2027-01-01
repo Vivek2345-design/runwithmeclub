@@ -10,6 +10,7 @@ import { hasPaidForEvent } from "@/lib/payments";
 import { env } from "@/lib/env";
 import { eventEmail } from "@/lib/notify";
 import { needsStravaConnection } from "@/lib/strava-gate";
+import { requireMember } from "@/lib/member-guard";
 import { requireUser } from "@/lib/session";
 
 async function slugFor(eventId: string) {
@@ -18,7 +19,7 @@ async function slugFor(eventId: string) {
 
 export async function rsvp(eventId: string, from: string) {
   const slug = await slugFor(eventId);
-  const user = await requireUser(slug ? `/events/${slug}` : "/events");
+  const user = await requireMember(slug ? `/events/${slug}` : "/events");
   if (needsStravaConnection(user, env.requireStrava)) redirect("/connect-strava");
   const event = await db.event.findUnique({ where: { id: eventId }, select: { priceInr: true, minAge: true, startsAt: true } });
   const age = event && ageProblem(user.dateOfBirth, event);

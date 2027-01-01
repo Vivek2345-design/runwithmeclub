@@ -64,7 +64,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <div className="border-t border-line">
           <div className="container-x flex flex-wrap items-center justify-between gap-2 py-5 text-xs text-muted">
             <span>&copy; {new Date().getFullYear()} {BRAND}. All rights reserved.<br />This website belongs to <strong className="font-semibold text-ink">{LEGAL_ENTITY}</strong>.</span>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-ink">{CONTACT_EMAIL}</a>
+            <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-6 items-center hover:text-ink">{CONTACT_EMAIL}</a>
           </div>
         </div>
       </footer>
@@ -76,9 +76,9 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
   return (
     <div>
       <h3 className="mb-3 text-sm font-bold">{title}</h3>
-      <ul className="space-y-2 text-sm text-muted">
+      <ul className="space-y-1 text-sm text-muted">
         {links.map(([href, label]) => (
-          <li key={href}><Link href={href} className="draw-link hover:text-ink">{label}</Link></li>
+          <li key={href}><Link href={href} className="draw-link inline-flex min-h-6 items-center hover:text-ink">{label}</Link></li>
         ))}
       </ul>
     </div>

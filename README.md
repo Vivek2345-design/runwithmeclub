@@ -10,7 +10,9 @@ A complete running-club website and management platform: public site, member app
 
 **Member area** - dashboard (fitness / fatigue / form, weekly volume, streak), activity log (manual entry and GPX upload), calendar, coach-assigned training plan, my events, challenges, goals with progress rings, personal records, announcements, profile (details, heart-rate/FTP settings, password, optional Strava, delete account).
 
-**Admin area (roles: ADMIN, COACH)** - club overview, members (search, filters, CSV export, plan and membership dates, pace groups, private notes, suspend, role changes, one-time password reset, delete), events (create/edit, registrations, waitlist promotion, check-in, attendee CSV), training plans (assign to one member, a pace group, or everyone), pace groups, challenges, announcements (members only or public), contact inbox.
+**Admin area (staff roles, each with its own screens)** - club overview, members (search, filters, CSV export, plan and membership dates, pace groups, private notes, suspend, role changes, one-time password reset, delete), events (create/edit, registrations, waitlist promotion, check-in, attendee CSV), training plans (assign to one member, a pace group, or everyone), pace groups, challenges, announcements (members only or public), contact inbox, activity log, and a system page (switches, errors, failed jobs, page speed).
+
+**Accounts and privacy** - two-step sign-in, signed-in devices, data download, account deletion, hidden name on public lists, parental consent under 18.
 
 **Email buttons** - admins can email members about an announcement, an event (everyone or only registrants) or a pace group, with a test-to-me option, confirmation, duplicate guard and a send log.
 
@@ -47,6 +49,10 @@ npm run smoke     # drives the built site over HTTP: sign up, create an event, r
 ```
 
 GitHub runs the same checks on every push (`.github/workflows/ci.yml`). Releasing, rolling back, backups and monitoring are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
+## Documents
+
+[Roadmap](docs/DEVELOPMENT_ROADMAP.md) · [Feature tracker](docs/FEATURE_TRACKER.md) · [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE_SCHEMA.md) · [Security](docs/SECURITY_AUDIT.md) · [Testing](docs/TESTING_REPORT.md) · [Setup](docs/ENVIRONMENT_SETUP.md) · [Changelog](docs/CHANGELOG.md)
 
 ## Make it yours (edit before launch)
 

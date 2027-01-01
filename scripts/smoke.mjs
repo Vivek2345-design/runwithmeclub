@@ -1,8 +1,10 @@
 // End-to-end check of the built site over HTTP, the way a browser without JavaScript uses it: real server, real
 // database (a throwaway one), real forms. Run `npm run build` first, then `npm run smoke`.
+import { createHash, createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PrismaClient } from "@prisma/client";
 import { run, runSync } from "./bin.mjs";
 import { startLocalPostgres } from "./local-db.mjs";
 
@@ -68,6 +70,18 @@ async function check(name, fn) {
 }
 const expect = (ok, message) => { if (!ok) throw new Error(message); };
 const istInput = (d) => new Date(d.getTime() + 330 * 60 * 1000).toISOString().slice(0, 16);
+
+/** What an authenticator app shows for a key, `ahead` half-minutes from now. */
+function appCode(key, ahead = 0) {
+  let bits = "";
+  for (const c of key) bits += "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0");
+  const secret = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + ahead));
+  const mac = createHmac("sha1", secret).update(counter).digest();
+  const at = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
 
 const dir = mkdtempSync(join(tmpdir(), "rwmc-smoke-"));
 const pg = await startLocalPostgres({ dir, port: PG_PORT, database: "smoke" });
@@ -167,6 +181,97 @@ try {
     expect((await post("/api/razorpay/webhook", "{}", { "x-razorpay-signature": "0".repeat(64) })).status === 400, "forged payment accepted");
     expect((await post("/api/razorpay/webhook", "x".repeat(200_000))).status === 413, "large body accepted");
     expect((await post("/api/strava/webhook", "{}")).status === 400, "bad event accepted");
+  });
+
+  await check("a member downloads their data, only with their password", async () => {
+    const download = (password) => member.go("/profile/export", { method: "POST", body: new URLSearchParams({ password }).toString(), headers: { "content-type": "application/x-www-form-urlencoded" } });
+    expect((await download("wrong-pass-123")).query.includes("export_denied"), "a wrong password was accepted");
+    const file = await download("smoke-pass-123");
+    expect(file.headers.get("content-disposition")?.includes("attachment") && file.html.includes("member@example.test"), "no data file");
+    expect(!/passwordHash|totpSecret|recoveryHashes|adminNotes/.test(file.html), "the file holds something private to the club");
+  });
+
+  await check("two-step sign-in asks for a code, and a recovery code works once", async () => {
+    const setup = await member.submit(await member.go("/profile/two-step"), 'id="start-password"', { password: "smoke-pass-123" });
+    const key = /<code[^>]*>([A-Z2-7 ]{16,})<\/code>/.exec(setup.html)?.[1].replaceAll(" ", "");
+    expect(key, "no setup key shown");
+    const done = await member.submit(setup, 'id="code"', { code: appCode(key) });
+    const codes = [...done.html.matchAll(/<li>([a-z0-9]{4,6}-[a-z0-9]{4,6})<\/li>/g)].map((m) => m[1]);
+    expect(codes.length === 8, `expected 8 recovery codes, saw ${codes.length}`);
+    const signIn = async () => {
+      await member.submit(await member.go("/dashboard"), "Sign out");
+      const page = await member.submit(await member.go("/login"), 'name="password"', { email: "member@example.test", password: "smoke-pass-123" });
+      expect(page.path === "/login/verify" && !member.jar.has("session"), `signed in without a code (${page.path})`);
+      return page;
+    };
+    // The code used to switch it on is spent, so the next one is sent (the clock allows half a minute either way).
+    const wrong = await member.submit(await signIn(), 'name="code"', { code: "000000" });
+    expect(wrong.query.includes("bad_code") && !member.jar.has("session"), "a wrong code was accepted");
+    expect((await member.submit(wrong, 'name="code"', { code: appCode(key, 1) })).path === "/dashboard", "the app's code was refused");
+    expect((await member.submit(await signIn(), 'name="code"', { code: codes[0] })).query.includes("recovery_used"), "a recovery code was refused");
+    expect((await member.submit(await signIn(), 'name="code"', { code: codes[0] })).path === "/login/verify", "a recovery code worked twice");
+    expect((await member.submit(await member.go("/login/verify"), 'name="code"', { code: codes[1] })).path === "/profile/two-step", "could not sign in again");
+  });
+
+  await check("someone under 18 waits until a parent or guardian agrees", async () => {
+    const kid = browser();
+    const born = `${new Date().getFullYear() - 17}-01-01`;
+    const after = await kid.submit(await kid.go("/signup"), 'name="confirm"', { ...person("Kiran Kid", "kid@example.test"), dateOfBirth: born, guardianName: "Pat Parent", guardianEmail: "parent@example.test" });
+    expect(after.path === "/guardian-pending", `landed on ${after.path}`);
+    for (const path of ["/dashboard", "/activities/new"]) expect((await kid.go(path)).path === "/guardian-pending", `${path} was open`);
+    // The real link is only ever emailed, so the test gives the request one it knows.
+    const token = "smoke-guardian-link-0123456789";
+    const db = new PrismaClient({ datasourceUrl: DATABASE_URL });
+    try {
+      const changed = await db.guardianRequest.updateMany({ where: { user: { email: "kid@example.test" } }, data: { tokenHash: createHash("sha256").update(token).digest("hex") } });
+      expect(changed.count === 1, "no consent request was made");
+    } finally {
+      await db.$disconnect();
+    }
+    const ask = await visitor.go(`/guardian/${token}`);
+    expect(ask.html.includes("Kiran Kid"), "the consent page does not name the child");
+    const agreed = await visitor.submit(ask, 'name="agree"', { name: "Pat Parent", agree: "on" });
+    expect(agreed.path === "/guardian/done", `landed on ${agreed.path}`);
+    expect((await kid.go("/dashboard")).path === "/dashboard", "still shut out after consent");
+    expect((await visitor.go(`/guardian/${token}`)).html.includes("Link expired"), "the link works twice");
+  });
+
+  await check("an entrant under 18 needs a parent's agreement on the event page", async () => {
+    await admin.submit(await admin.go("/admin/events/new"), 'name="title"', eventFields("Smoke Youth Run", { openForm: "on", askDob: "on" }));
+    const entry = { name: "Young Runner", email: "young@example.test", phone: "9812345679", gender: "Female", dateOfBirth: `${new Date().getFullYear() - 14}-01-01` };
+    const refused = await visitor.submit(await visitor.go("/events/smoke-youth-run"), 'name="website"', entry);
+    expect(refused.path === "/events/smoke-youth-run" && refused.html.includes("a parent or guardian must agree"), "registered without agreement");
+    const agreed = await visitor.submit(await visitor.go("/events/smoke-youth-run"), 'name="website"', { ...entry, guardian: "on" });
+    expect(agreed.path.startsWith("/events/smoke-youth-run/registered/"), `landed on ${agreed.path}`);
+  });
+
+  await check("a support role opens only its own screens, and changes are recorded", async () => {
+    const id = /href="\/admin\/members\/([^"?\/]+)"[^]{0,600}?kid@example\.test/.exec((await admin.go("/admin/members?q=kid%40example.test")).html)?.[1];
+    expect(id, "member not found in the list");
+    const kid = browser();
+    await kid.submit(await kid.go("/login"), 'name="password"', { email: "kid@example.test", password: "smoke-pass-123" });
+    await admin.submit(await admin.go(`/admin/members/${id}`), 'name="adminNotes"', { groupId: "", role: "SUPPORT", status: "ACTIVE", plan: "FREE", membershipUntil: "", adminNotes: "" });
+    for (const path of ["/admin", "/admin/members", "/admin/messages"]) expect((await kid.go(path)).path === path, `support cannot open ${path}`);
+    // A refused page may already be on its way, so the refusal arrives inside it. What matters is that none of its
+    // content does: each of these is something only the real page would hold.
+    const closed = { "/admin/payments": "/admin/payments/export", "/admin/events": "/admin/events/new", "/admin/system": "Feature switches", "/admin/activity": "Entries cannot be edited here" };
+    for (const [path, content] of Object.entries(closed)) {
+      const page = await kid.go(path);
+      expect((page.path === "/admin" || page.html.includes("url=/admin?error=no_permission")) && !page.html.includes(content), `support opened ${path}`);
+    }
+    for (const path of ["/admin/members/export", "/admin/payments/export"]) expect((await kid.go(path)).status === 403, `support downloaded ${path}`);
+    expect((await admin.go("/admin/system")).html.includes("Feature switches"), "no system page");
+    expect((await admin.go("/admin/activity")).html.includes("Member updated"), "the change is not in the activity log");
+  });
+
+  await check("speed and error reports are taken only from the site's own pages", async () => {
+    const send = (path, body, origin) => visitor.go(path, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", ...(origin ? { origin } : {}) } });
+    expect((await send("/api/vitals", { metric: "LCP", value: 900, path: "/events", device: "mobile" })).status === 204, "a timing was refused");
+    expect((await send("/api/errors", { message: "smoke check of error reports", path: "/events" })).status === 204, "an error report was refused");
+    expect((await send("/api/vitals", { metric: "LCP", value: 900, path: "/events", device: "mobile" }, "https://elsewhere.test")).status === 403, "another site's report was accepted");
+    expect((await send("/api/errors", { message: "x", path: "/" }, "https://elsewhere.test")).status === 403, "another site's report was accepted");
+    const system = (await admin.go("/admin/system")).html;
+    expect(system.includes("smoke check of error reports") && system.includes("Largest content shown"), "the reports do not reach the system page");
   });
 
   await check("the server logged no errors", async () => expect(!/"level":"error"|TypeError|PrismaClient\w*Error/.test(logs), logs.split("\n").filter((l) => /error/i.test(l)).slice(0, 5).join(" | ")));

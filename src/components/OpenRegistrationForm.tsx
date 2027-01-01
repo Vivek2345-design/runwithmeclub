@@ -4,6 +4,7 @@ import { loadCheckout, PayButton } from "./PayButton";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { RegisterState } from "@/app/(site)/events/[slug]/register-actions";
 import { revealErrors } from "./motion";
+import { ageOn } from "@/lib/member-options";
 import { Field, Spinner, Steps } from "./ui";
 
 function Err({ id, msg }: { id: string; msg?: string }) {
@@ -11,8 +12,9 @@ function Err({ id, msg }: { id: string; msg?: string }) {
 }
 
 export function OpenRegistrationForm({
-  action, genders, askDob, askEmergency, category, addonRequired, addonLabel, addonPrice, waiver, canPayOnline, preloadCheckout, defaults,
+  action, genders, askDob, askEmergency, category, addonRequired, addonLabel, addonPrice, waiver, canPayOnline, preloadCheckout, defaults, guardianConsent,
 }: {
+  guardianConsent: boolean;
   action: (prev: RegisterState, fd: FormData) => Promise<RegisterState>;
   genders: readonly string[];
   askDob: boolean;
@@ -30,9 +32,12 @@ export function OpenRegistrationForm({
   const [state, run, pending] = useActionState<RegisterState, FormData>(action, null);
   const [taken, setTaken] = useState(false);
   const [paid, setPaid] = useState(false);
+  const [dob, setDob] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const e = state?.errors ?? {};
   const v: Record<string, string | undefined> = state?.values ?? defaults;
+  const born = dob || v.dateOfBirth || "";
+  const minor = guardianConsent && /^\d{4}-\d{2}-\d{2}$/.test(born) && ageOn(new Date(`${born}T00:00:00.000Z`)) < 18;
   const steps = addonRequired ? ["Details", "Payment", "Confirmed"] : ["Details", "Confirmed"];
   /** Marks a field as wrong, for screen readers, the red border and the shake. */
   const bad = (k: string) => (e[k] ? { "aria-invalid": true, "aria-describedby": `err-r-${k}` } : {});
@@ -49,7 +54,7 @@ export function OpenRegistrationForm({
         <Field label="Name" htmlFor="r-name"><input id="r-name" name="name" className="input" required maxLength={80} autoComplete="name" defaultValue={v.name} {...bad("name")} /><Err id="err-r-name" msg={e.name} /></Field>
         <Field label="Email" htmlFor="r-email"><input id="r-email" name="email" type="email" className="input" required autoComplete="email" defaultValue={v.email} {...bad("email")} /><Err id="err-r-email" msg={e.email} /></Field>
         <Field label="Mobile number" htmlFor="r-phone"><input id="r-phone" name="phone" type="tel" className="input" required autoComplete="tel" defaultValue={v.phone} {...bad("phone")} /><Err id="err-r-phone" msg={e.phone} /></Field>
-        {askDob && <Field label="Date of birth" htmlFor="r-dob"><input id="r-dob" name="dateOfBirth" type="date" className="input" required autoComplete="bday" defaultValue={v.dateOfBirth} {...bad("dateOfBirth")} /><Err id="err-r-dateOfBirth" msg={e.dateOfBirth} /></Field>}
+        {askDob && <Field label="Date of birth" htmlFor="r-dob"><input id="r-dob" name="dateOfBirth" type="date" className="input" required autoComplete="bday" defaultValue={v.dateOfBirth} onChange={(ev) => setDob(ev.currentTarget.value)} {...bad("dateOfBirth")} /><Err id="err-r-dateOfBirth" msg={e.dateOfBirth} /></Field>}
         <Field label="Gender" htmlFor="r-gender">
           <select id="r-gender" name="gender" className="input" required defaultValue={v.gender ?? ""} {...bad("gender")}>
             <option value="" disabled>Choose</option>
@@ -80,6 +85,12 @@ export function OpenRegistrationForm({
           <div className="mb-2 rounded-xl bg-surface-2 p-3 text-xs leading-5 text-muted"><b className="text-ink">Waiver statement:</b> {waiver}</div>
           <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="waiver" required defaultChecked={v.waiver === "on"} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" {...bad("waiver")} /><span>I have read and I agree to the waiver statement.</span></label>
           <Err id="err-r-waiver" msg={e.waiver} />
+        </div>
+      )}
+      {minor && (
+        <div data-field>
+          <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" name="guardian" required defaultChecked={v.guardian === "on"} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" {...bad("guardian")} /><span>This participant is under 18. I am their parent or guardian, or I have their agreement to this registration{waiver ? " and the waiver" : ""}.</span></label>
+          <Err id="err-r-guardian" msg={e.guardian} />
         </div>
       )}
       <div className="hidden" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>

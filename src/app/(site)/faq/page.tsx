@@ -22,7 +22,7 @@ const faqs = (stravaRequired: boolean): [string, string][] => [
 export default function FaqPage() {
   return (
     <div className="container-x max-w-3xl py-14">
-      <SectionHeading eyebrow="FAQ" title="Frequently asked questions" />
+      <SectionHeading as="h1" eyebrow="FAQ" title="Frequently asked questions" />
       <div className="mt-10 space-y-3">
         {faqs(env.requireStrava).map(([q, a]) => (
           <details key={q} className="smooth card group !p-0">

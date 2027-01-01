@@ -11,7 +11,7 @@ export default async function NewsPage() {
   const posts = await db.announcement.findMany({ where: { isPublic: true }, orderBy: [{ pinned: "desc" }, { createdAt: "desc" }], take: 50 });
   return (
     <div className="container-x py-14">
-      <SectionHeading eyebrow="News" title="Club news and announcements" />
+      <SectionHeading as="h1" eyebrow="News" title="Club news and announcements" />
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         {posts.length === 0 && <div className="md:col-span-2"><EmptyState title="No news yet" text="Check back soon." /></div>}
         {posts.map((n) => (

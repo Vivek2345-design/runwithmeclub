@@ -1,11 +1,12 @@
 import { PLANS, type PlanKey } from "@/lib/brand";
 import { toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
-import { getUser, isStaff } from "@/lib/session";
+import { apiUser } from "@/lib/session";
+import { audit } from "@/lib/audit";
 
 export async function GET(req: Request) {
-  const me = await getUser();
-  if (!me || !isStaff(me)) return new Response("Forbidden", { status: 403 });
+  const me = await apiUser("members.export");
+  if (!me) return new Response("Forbidden", { status: 403 });
   const p = new URL(req.url).searchParams;
   const q = p.get("q")?.trim();
   const rows = await db.user.findMany({
@@ -16,6 +17,7 @@ export async function GET(req: Request) {
     },
     orderBy: { name: "asc" }, include: { group: true, _count: { select: { activities: true } } },
   });
+  await audit(me, "export.members", { type: "export" }, `${rows.length} member(s) downloaded`);
   const csv = toCsv([
     ["Name", "Email", "Phone", "Date of birth", "T-shirt size", "Address", "City", "State", "Pincode", "Role", "Status", "Plan", "Member until", "Group", "Runs logged", "Joined", "Last login"],
     ...rows.map((u) => [u.name, u.email, u.phone, u.dateOfBirth?.toISOString().slice(0, 10), u.tshirtSize, u.address, u.city, u.state, u.pincode, u.role, u.status, PLANS[u.plan as PlanKey]?.name ?? u.plan, u.membershipUntil?.toISOString().slice(0, 10), u.group?.name, u._count.activities, u.createdAt.toISOString().slice(0, 10), u.lastLoginAt?.toISOString().slice(0, 10)]),

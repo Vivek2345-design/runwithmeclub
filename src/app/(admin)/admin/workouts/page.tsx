@@ -4,14 +4,14 @@ import { ConfirmButton, SubmitButton } from "@/components/client";
 import { EmptyState, Field, Flash, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { fmtDate } from "@/lib/format";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { assignWorkout, deleteWorkout } from "../actions";
 
 export const metadata: Metadata = { title: "Training plans" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminWorkouts({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; user?: string }> }) {
-  await requireStaff();
+  await requirePermission("training");
   const sp = await searchParams;
   const [groups, members, upcoming] = await Promise.all([
     db.group.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { members: true } } } }),

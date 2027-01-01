@@ -3,13 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
 import { hashPassword, rateLimited, verifyPassword } from "@/lib/auth";
+import { recordConsent } from "@/lib/consent";
 import { fields } from "@/lib/member-fields";
 import { decrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { request } from "@/lib/http";
-import { createSession, destroySession, requireUser } from "@/lib/session";
+import { securityNotice } from "@/lib/notify";
+import { createSession, destroySession, isStaff, requireUser } from "@/lib/session";
 import { needsStravaConnection } from "@/lib/strava-gate";
 import { recomputeLoads } from "@/lib/sync";
 
@@ -35,7 +38,9 @@ export async function updateProfile(formData: FormData) {
   const p = profileSchema.safeParse(Object.fromEntries(formData));
   if (!p.success) redirect("/profile?error=invalid");
   const d = p.data;
-  await db.user.update({ where: { id: user.id }, data: { ...d, emailEvents: formData.get("emailEvents") === "on", phone: d.phone ?? null, address: d.address ?? null, city: d.city ?? null, state: d.state ?? null, pincode: d.pincode ?? null, tshirtSize: d.tshirtSize ?? null } });
+  const emailEvents = formData.get("emailEvents") === "on";
+  if (emailEvents !== user.emailEvents) await recordConsent(user.id, "EMAIL_UPDATES", emailEvents, "profile");
+  await db.user.update({ where: { id: user.id }, data: { ...d, emailEvents, phone: d.phone ?? null, address: d.address ?? null, city: d.city ?? null, state: d.state ?? null, pincode: d.pincode ?? null, tshirtSize: d.tshirtSize ?? null } });
   revalidatePath("/", "layout");
   redirect("/profile?ok=saved");
 }
@@ -63,8 +68,13 @@ export async function changePassword(formData: FormData) {
   if (next.length < 8 || next.length > 128) redirect("/profile?error=weak_password");
   if (next !== confirm) redirect("/profile?error=mismatch");
   if (!verifyPassword(current, user.passwordHash)) redirect("/profile?error=wrong_password");
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(next), sessionEpoch: { increment: 1 } } });
+  await db.$transaction([
+    db.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(next), sessionEpoch: { increment: 1 } } }),
+    db.session.deleteMany({ where: { userId: user.id } }),
+  ]);
   await createSession(user.id); // every other device is signed out; this one stays signed in
+  if (isStaff(user)) await audit(user, "password.changed", { type: "user", id: user.id });
+  void securityNotice(user, "password changed");
   redirect("/profile?ok=password_changed");
 }
 
@@ -87,8 +97,30 @@ export async function deleteAccount(formData: FormData) {
   if (rateLimited(`pw:${user.id}`, 6, 15 * 60 * 1000)) redirect("/profile?error=too_many");
   if (!verifyPassword(String(formData.get("password") ?? ""), user.passwordHash)) redirect("/profile?error=wrong_password");
   if (user.role === "ADMIN" && (await db.user.count({ where: { role: "ADMIN", status: "ACTIVE" } })) <= 1) redirect("/profile?error=last_admin");
+  if (isStaff(user)) await audit(user, "account.deleted_own", { type: "user", id: user.id });
   await db.user.delete({ where: { id: user.id } });
   await db.emailOutbox.deleteMany({ where: { to: user.email } }); // queued mail holds their address
   await destroySession();
   redirect("/");
+}
+
+export async function updatePrivacy(formData: FormData) {
+  const user = await requireUser("/profile");
+  await db.user.update({ where: { id: user.id }, data: { showOnBoards: formData.get("showOnBoards") === "on" } });
+  revalidatePath("/", "layout");
+  redirect("/profile?ok=saved");
+}
+
+export async function signOutDevice(sessionId: string) {
+  const user = await requireUser("/profile");
+  await db.session.deleteMany({ where: { id: sessionId, userId: user.id } });
+  redirect("/profile?ok=device_signed_out");
+}
+
+export async function signOutOtherDevices() {
+  const user = await requireUser("/profile");
+  // The session number also moves on, which ends sign-ins from before devices were listed.
+  await db.$transaction([db.user.update({ where: { id: user.id }, data: { sessionEpoch: { increment: 1 } } }), db.session.deleteMany({ where: { userId: user.id } })]);
+  await createSession(user.id);
+  redirect("/profile?ok=devices_signed_out");
 }

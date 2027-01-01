@@ -16,7 +16,7 @@ export default async function JoinPage() {
   const user = await getUser();
   return (
     <div className="container-x py-14">
-      <SectionHeading center eyebrow="Membership" title="Start free. Upgrade when you&rsquo;re ready." text="Everyone can create an account, track runs and join open community runs. Paid memberships add coaching and structure." />
+      <SectionHeading as="h1" center eyebrow="Membership" title="Start free. Upgrade when you&rsquo;re ready." text="Everyone can create an account, track runs and join open community runs. Paid memberships add coaching and structure." />
       <div className="mt-12 grid gap-6 lg:grid-cols-3">
         {(Object.entries(PLANS) as [PlanKey, (typeof PLANS)[PlanKey]][]).map(([key, p]) => {
           const featured = key === "MEMBER";

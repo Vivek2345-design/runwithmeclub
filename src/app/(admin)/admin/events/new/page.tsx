@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { EventForm } from "@/components/EventForm";
 import { Flash, PageHeader } from "@/components/ui";
-import { requireStaff } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { createEvent } from "../../actions";
 
 export const metadata: Metadata = { title: "New event" };
 
 export default async function NewEvent({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  await requireStaff();
+  await requirePermission("events");
   const sp = await searchParams;
   return (
     <>

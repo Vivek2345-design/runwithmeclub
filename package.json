@@ -14,7 +14,8 @@
     "backup:verify": "node scripts/backup.mjs verify",
     "restore": "node scripts/backup.mjs restore",
     "seed": "node --env-file=.env scripts/seed-dev.mjs --reset",
-    "db:migrate": "node --env-file=.env scripts/migrate-dev.mjs"
+    "db:migrate": "node --env-file=.env scripts/migrate-dev.mjs",
+    "docs:schema": "node scripts/schema-doc.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

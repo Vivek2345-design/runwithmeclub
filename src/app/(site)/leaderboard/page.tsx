@@ -25,9 +25,10 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const month = match ? Math.min(Math.max(Number(match[2]), 1), 12) - 1 : now.month;
   const metric = METRICS[sp.metric ?? "distance"] ?? METRICS.distance;
   const range = monthRangeIST(year, month);
-  const [user, rows, challenge] = await Promise.all([
-    getUser(),
-    leaderboard(range, metric.key, 25),
+  // Who is looking comes first, so that a member who is hidden from others still sees their own name.
+  const user = await getUser();
+  const [rows, challenge] = await Promise.all([
+    leaderboard(range, metric.key, 25, { viewerId: user?.id }),
     db.challenge.findFirst({ where: { startDate: { lte: new Date() }, endDate: { gte: new Date() } }, orderBy: { endDate: "asc" } }),
   ]);
   const label = new Date(Date.UTC(year, month, 15)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -36,7 +37,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   return (
     <div className="container-x py-14">
-      <SectionHeading eyebrow="Leaderboard" title={label} text="Rankings are based on runs logged by members. Every run counts, so keep showing up." />
+      <SectionHeading as="h1" eyebrow="Leaderboard" title={label} text="Rankings are based on runs logged by members. Every run counts, so keep showing up." />
       <div className="mb-6 mt-8 flex flex-wrap items-center justify-between gap-3">
         <GlideTabs label="Rank by" active={Object.keys(METRICS).find((k) => METRICS[k] === metric) ?? "distance"} tabs={Object.entries(METRICS).map(([k, v]) => ({ id: k, href: href({ metric: k }), label: v.label }))} />
         <div className="flex gap-2">

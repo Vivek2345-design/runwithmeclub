@@ -6,6 +6,8 @@
 //
 // The file holds members' personal details, so it is encrypted with BACKUP_PASSPHRASE (12 characters or more).
 // Keep the passphrase somewhere safe: without it the backup cannot be read. Never commit a backup.
+//
+// A database that is a release behind the code can still be backed up: only the tables and columns it has are read.
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,8 +18,9 @@ import { runSync } from "./bin.mjs";
 import { startLocalPostgres } from "./local-db.mjs";
 
 const MAGIC = Buffer.from("RWMCBK1\n");
-// Short-lived by nature: queued mail and password-reset links mean nothing after a disaster.
-const SKIP = new Set(["EmailOutbox", "PasswordResetToken"]);
+// Short-lived by nature: queued mail and work, sign-ins, one-time links and monitoring readings mean nothing after a
+// disaster. Members sign in again, and a guardian can be asked again.
+const SKIP = new Set(["EmailOutbox", "PasswordResetToken", "Session", "GuardianRequest", "Job", "WebVital", "ErrorReport"]);
 
 /** Every table, parents before the tables that point at them, taken from the schema so new ones are never missed. */
 function tables() {
@@ -35,6 +38,8 @@ function tables() {
     seen.add(m.name);
     ordered.push({
       name: m.name,
+      table: m.dbName ?? m.name,
+      fields: m.fields.filter((f) => f.kind !== "object").map((f) => ({ name: f.name, column: f.dbName ?? f.name })),
       delegate: m.name[0].toLowerCase() + m.name.slice(1),
       id: m.fields.find((f) => f.isId).name,
       dates: m.fields.filter((f) => f.type === "DateTime").map((f) => f.name),
@@ -47,14 +52,26 @@ function tables() {
 
 const toJson = (value) => JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
 
+/** The tables this database really has, each with its columns. */
+async function columnsOf(db) {
+  const found = await db.$queryRaw`SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns WHERE table_schema = current_schema()`;
+  const have = new Map();
+  for (const { table, column } of found) have.set(table, (have.get(table) ?? new Set()).add(column));
+  return have;
+}
+
 /** Reads everything from one moment in time, so the tables agree with each other. */
 async function readAll(db) {
   return db.$transaction(async (tx) => {
     const data = {};
+    const have = await columnsOf(tx);
     for (const t of tables()) {
+      const columns = have.get(t.table);
+      if (!columns) continue;
+      const select = Object.fromEntries(t.fields.filter((f) => columns.has(f.column)).map((f) => [f.name, true]));
       const rows = [];
       for (let skip = 0; ; skip += 5000) {
-        const page = await tx[t.delegate].findMany({ orderBy: { [t.id]: "asc" }, skip, take: 5000 });
+        const page = await tx[t.delegate].findMany({ select, orderBy: { [t.id]: "asc" }, skip, take: 5000 });
         rows.push(...page);
         if (page.length < 5000) break;
       }
@@ -72,8 +89,9 @@ async function writeAll(db, data) {
     for (const t of order) {
       const rows = (data[t.name] ?? []).map((row) => {
         const out = { ...row };
-        for (const k of t.dates) if (out[k] !== null) out[k] = new Date(out[k]);
-        for (const k of t.bigints) if (out[k] !== null) out[k] = BigInt(out[k]);
+        // A column added after the backup was made is absent here, and the database fills in its default.
+        for (const k of t.dates) if (out[k] != null) out[k] = new Date(out[k]);
+        for (const k of t.bigints) if (out[k] != null) out[k] = BigInt(out[k]);
         return out;
       });
       for (let i = 0; i < rows.length; i += 1000) await tx[t.delegate].createMany({ data: rows.slice(i, i + 1000) });
@@ -81,8 +99,15 @@ async function writeAll(db, data) {
   }, { maxWait: 10_000, timeout: 1_800_000 });
 }
 
-/** One fingerprint per table, to compare a restored copy with the file. */
-const fingerprints = (data) => Object.fromEntries(tables().map((t) => [t.name, { rows: (data[t.name] ?? []).length, hash: createHash("sha256").update(toJson(data[t.name] ?? [])).digest("hex") }]));
+/**
+ * One fingerprint per table held in `like`, over the columns it holds, to compare a restored copy with the file. The
+ * restored database may have more tables and columns than an older backup; those are not part of the comparison.
+ */
+const fingerprints = (data, like = data) => Object.fromEntries(Object.entries(like).map(([name, wanted]) => {
+  const columns = Object.keys(wanted[0] ?? {});
+  const rows = (data[name] ?? []).map((row) => Object.fromEntries(columns.map((c) => [c, row[c]])));
+  return [name, { rows: rows.length, hash: createHash("sha256").update(toJson(rows)).digest("hex") }];
+}));
 
 function passphrase() {
   const p = process.env.BACKUP_PASSPHRASE ?? "";
@@ -155,7 +180,7 @@ async function verify(file) {
     const db = new PrismaClient({ datasourceUrl: url });
     try {
       await writeAll(db, backup.data);
-      const [wanted, got] = [fingerprints(backup.data), fingerprints(await readAll(db))];
+      const [wanted, got] = [fingerprints(backup.data), fingerprints(await readAll(db), backup.data)];
       const bad = Object.keys(wanted).filter((name) => wanted[name].hash !== got[name].hash);
       if (bad.length) throw new Error(`Restored copy differs in: ${bad.join(", ")}`);
       console.log(`Verified: the backup of ${backup.createdAt} restores completely (${count(got)} rows in ${Object.keys(got).length} tables match).`);

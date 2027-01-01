@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { reportError } from "@/components/report-error";
 
 // `retry` fetches the page's data again; clearing the error alone would only show the same failure.
 export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    // A digest means it happened on the server, where it is already recorded.
+    if (!error.digest) reportError(error.message);
   }, [error]);
   return (
     <div role="alert" className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">

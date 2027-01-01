@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import { awaitingGuardian } from "@/lib/member-guard";
 import { getUser } from "@/lib/session";
 import { authorizeUrl } from "@/lib/strava";
 
@@ -8,6 +9,7 @@ import { authorizeUrl } from "@/lib/strava";
 export async function GET() {
   const user = await getUser();
   if (!user) return NextResponse.redirect(`${env.appUrl}/login?next=/profile`);
+  if (await awaitingGuardian(user)) return NextResponse.redirect(`${env.appUrl}/guardian-pending`);
   if (!env.stravaConfigured) return NextResponse.redirect(`${env.appUrl}/profile?strava=not_configured`);
   const state = randomBytes(16).toString("hex");
   const res = NextResponse.redirect(authorizeUrl(state));

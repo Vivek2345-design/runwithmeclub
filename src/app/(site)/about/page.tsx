@@ -20,7 +20,7 @@ export default async function AboutPage() {
     <>
       <section className="hero-bg">
         <div className="container-x py-20">
-          <SectionHeading eyebrow="About us" title="A running club built around people, not pace." text="RunWithMeClub started with a simple idea: running is easier, more fun and more sustainable when you do it with others. We combine friendly group runs with real coaching and simple tools to track your progress." />
+          <SectionHeading as="h1" eyebrow="About us" title="A running club built around people, not pace." text="RunWithMeClub started with a simple idea: running is easier, more fun and more sustainable when you do it with others. We combine friendly group runs with real coaching and simple tools to track your progress." />
           <div className="mt-8 flex flex-wrap gap-3"><Link href="/signup" className="btn btn-primary btn-lg">Join the club</Link><Link href="/events" className="btn btn-lg">Come to a run</Link></div>
         </div>
       </section>

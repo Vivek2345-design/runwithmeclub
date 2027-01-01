@@ -11,7 +11,7 @@ const TONE = { Beginner: "badge-good", Intermediate: "badge-warn", Advanced: "ba
 export default function ProgramsPage() {
   return (
     <div className="container-x py-14">
-      <SectionHeading eyebrow="Training programs" title="Pick a goal. Follow the plan." text="Every program is built around three simple ideas: mostly easy running, a little hard running, and plenty of rest. Members get the weekly workouts scheduled straight onto their calendar." />
+      <SectionHeading as="h1" eyebrow="Training programs" title="Pick a goal. Follow the plan." text="Every program is built around three simple ideas: mostly easy running, a little hard running, and plenty of rest. Members get the weekly workouts scheduled straight onto their calendar." />
       <div className="mt-12 grid gap-6 md:grid-cols-2">
         {PROGRAMS.map((p) => (
           <article key={p.slug} id={p.slug} className="card hover-lift target-glow flex scroll-mt-24 flex-col">
